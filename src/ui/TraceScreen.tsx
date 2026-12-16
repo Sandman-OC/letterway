@@ -21,7 +21,7 @@ interface Props {
 }
 
 export function TraceScreen({ char, settings, child, onBack, onFinished }: Props) {
-  const letter = findLetter(char)!;
+  const letter = findLetter(char, settings)!;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<TraceView | null>(null);
   const picture = usePictureBitmap(child, char);

@@ -1,4 +1,5 @@
 import type { OffPathRule, PathWidth } from '../engine/tracer.ts';
+import type { Hand, LetterForm } from '../letters/victorian.ts';
 import type { Settings, TrailKind } from '../settings.ts';
 
 interface Choice<T extends string> {
@@ -21,6 +22,16 @@ const OFF_PATH: Choice<OffPathRule>[] = [
 const TRAILS: Choice<TrailKind>[] = [
   { value: 'pictures', label: 'Pictures' },
   { value: 'pencil', label: 'Pencil line' },
+];
+
+const FORMS: Choice<LetterForm>[] = [
+  { value: 'unjoined', label: 'Unjoined' },
+  { value: 'joined', label: 'Joined' },
+];
+
+const HANDS: Choice<Hand>[] = [
+  { value: 'right', label: 'Right-handed' },
+  { value: 'left', label: 'Left-handed' },
 ];
 
 function Group<T extends string>(props: {
@@ -55,6 +66,8 @@ export function SettingsPanel({ settings, onChange }: { settings: Settings; onCh
       <Group name="pathWidth" legend="Path width" choices={WIDTHS} value={settings.pathWidth} onChange={(pathWidth) => onChange({ ...settings, pathWidth })} />
       <Group name="offPath" legend="Going off the path" choices={OFF_PATH} value={settings.offPath} onChange={(offPath) => onChange({ ...settings, offPath })} />
       <Group name="trail" legend="Trail" choices={TRAILS} value={settings.trail} onChange={(trail) => onChange({ ...settings, trail })} />
+      <Group name="form" legend="Letter form" choices={FORMS} value={settings.form} onChange={(form) => onChange({ ...settings, form })} />
+      <Group name="hand" legend="Formations" choices={HANDS} value={settings.hand} onChange={(hand) => onChange({ ...settings, hand })} />
     </section>
   );
 }

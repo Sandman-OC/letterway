@@ -1,12 +1,12 @@
 import { sampleStroke } from '../engine/geometry.ts';
-import { findLetter } from '../letters/victorian.ts';
+import { findLetter, type LetterVariant } from '../letters/victorian.ts';
 
 /**
  * A letter drawn from its own stroke data, so the home screen shows the same
  * Victorian shapes the child traces rather than the device's print font.
  */
-export function LetterGlyph({ char }: { char: string }) {
-  const letter = findLetter(char);
+export function LetterGlyph({ char, variant }: { char: string; variant?: LetterVariant }) {
+  const letter = findLetter(char, variant);
   if (!letter) return null;
   const strokes = letter.strokes.map(sampleStroke);
   // Body units, y up; the box runs from the descender to the ascender.

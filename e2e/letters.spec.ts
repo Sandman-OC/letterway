@@ -1,0 +1,98 @@
+// Journeys for piece 2 of PLAN.md: every Victorian character, its joined and
+// left-handed forms, and the OT's check screen and check sheet.
+import { expect, test } from '@playwright/test';
+import { evidence, strokePath, traceStroke } from './helpers.ts';
+
+test('home offers a to z, A to Z and 0 to 9, each drawn in the chosen form', async ({ page }) => {
+  await page.goto('/');
+  for (const [group, count] of [
+    ['Lower case', 26],
+    ['Capitals', 26],
+    ['Numerals', 10],
+  ] as const) {
+    await expect(page.getByRole('region', { name: group }).getByRole('button')).toHaveCount(count);
+  }
+  await evidence(page, 'home-all');
+  await page.getByText('Joined', { exact: true }).click();
+  await evidence(page, 'home-joined');
+});
+
+test('joined a starts on the baseline and finishes at its exit', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('Joined', { exact: true }).click();
+  await page.getByRole('button', { name: 'Trace a' }).click();
+  await evidence(page, 'a-joined-before');
+  await traceStroke(page, 0);
+  await expect(page.getByRole('status')).toContainText('Well done');
+  await evidence(page, 'a-joined-done');
+});
+
+test('left-handed capital E takes its top bar right to left and down the stem in one stroke', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('Pencil line').click();
+  await page.getByText('Left-handed', { exact: true }).click();
+  await page.getByRole('button', { name: 'Trace capital E' }).click();
+  const first = await strokePath(page, 0);
+  // The first stroke runs leftwards along the top before going down.
+  expect(first[3]!.x).toBeLessThan(first[0]!.x);
+  for (const i of [0, 1, 2]) await traceStroke(page, i);
+  await expect(page.getByRole('status')).toContainText('Well done');
+  await evidence(page, 'E-left-done');
+});
+
+test('the dot on i is placed with a tap', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('Pencil line').click();
+  await page.getByRole('button', { name: 'Trace i' }).click();
+  await traceStroke(page, 0);
+  const [dot] = await strokePath(page, 1);
+  await page.mouse.click(dot!.x, dot!.y);
+  await expect(page.getByRole('status')).toContainText('Well done');
+  await evidence(page, 'i-done');
+});
+
+test('the OT plays a character beside its facts, ticks it, and the tick stays', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Check the letters' }).click();
+  await expect(page.getByTestId('check-count')).toHaveText('0 of 62 ticked');
+  const a = page.getByRole('article', { name: 'Check a', exact: true });
+  await expect(a).toContainText('Anticlockwise round, back up to the body top, down');
+  await a.getByRole('button', { name: 'Play a' }).click();
+  // Part way through the animation the stroke is only partly drawn.
+  await page.waitForTimeout(600);
+  await evidence(page, 'check-a-playing');
+  await a.getByText('Not checked yet').click();
+  await expect(page.getByTestId('check-count')).toHaveText('1 of 62 ticked');
+  await page.waitForTimeout(3500);
+  await evidence(page, 'check-lower');
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Check the letters' }).click();
+  await expect(page.getByTestId('check-count')).toHaveText('1 of 62 ticked');
+  await expect(page.getByRole('article', { name: 'Check a', exact: true })).toContainText('Ticked: matches the guide');
+
+  // Joined a is a different drawing, so it has its own tick.
+  await page.getByText('Joined', { exact: true }).click();
+  await expect(page.getByTestId('check-count')).toHaveText('0 of 62 ticked');
+  await expect(page.getByRole('article', { name: 'Check a', exact: true })).toContainText('Up to 1 o\'clock, then back over the top');
+  await evidence(page, 'check-joined');
+
+  await page.getByText('Joined', { exact: true }).click();
+  await page.getByText('Unjoined', { exact: true }).click();
+  await page.getByText('Left-handed', { exact: true }).click();
+  await page.getByText('Capitals', { exact: true }).click();
+  await expect(page.getByRole('article', { name: 'Check capital E' })).toContainText('top bar right to left, then down the stem');
+  await evidence(page, 'check-capitals-left');
+});
+
+test('the check sheet prints every character with its facts', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Check the letters' }).click();
+  await expect(page.getByTestId('check-sheet')).toBeHidden();
+  await page.emulateMedia({ media: 'print' });
+  const sheet = page.getByTestId('check-sheet');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.sheet-item')).toHaveCount(62);
+  await expect(page.getByRole('button', { name: 'Print check sheet' })).toBeHidden();
+  await evidence(page, 'check-sheet-print');
+});

@@ -10,14 +10,22 @@ Modern Cursive stroke facts every letter must match are in
 
 ## What is here so far
 
-The tracing engine and app shell (piece 1 of the plan):
+The tracing engine and app shell (piece 1 of the plan) and the Victorian letters (piece 2):
 
-- Three Victorian letters, **a**, **b** and **t**, drawn from the Department of Education's charts.
+- Every Victorian character: **a to z**, **A to Z** and **0 to 9**, drawn from the Department of
+  Education's charts and checked by tests against [`docs/victoria-letters.md`](docs/victoria-letters.md).
+- **Joined** lower-case forms (each letter with the diagonal entry that joins it to the letter
+  before) and the **left-handed** formations the guide allows, chosen under Letter form
+  and Formations in the tracing settings.
 - The tracing rules: start only at the green start dot, follow the stroke without short-cuts,
   pass its key points in order, and finish at the red end dot. Going off the path does what is
-  chosen: stay where they are, go back to the last key point, or go back to the start.
+  chosen: stay where they are, go back to the last key point, or go back to the start. The dot on
+  i and j is placed with a tap.
 - Path width (wide, medium, thin) and trail (pictures or a pencil line).
 - The chosen picture for each letter, repeated along the trail and kept on the device.
+- **Check the letters**: the OT's check screen. Each character plays its strokes in order beside
+  its row of the facts document, and her tick stays on the device. **Print check sheet** prints
+  the same characters on A4 with a box to tick.
 - The **Pencil speed check**: scribble or trace with a finger or Apple Pencil and read how long one
   input event takes to handle (budget 2 ms) and how long input takes to reach the screen.
 - Offline use after the first visit, through a service worker, when served over https.
@@ -58,7 +66,7 @@ npm run icons        # redraws the app icons from scripts/icon.svg
    on port 4173.
 2. On an iPad on the same Wi-Fi, open `http://<the computer's local address>:4173` in Safari.
    Windows may ask once whether to let Node.js accept connections on private networks.
-3. Trace a, b and t with a finger and with the Pencil, then open **Pencil speed check**, draw for a
+3. Trace a few letters with a finger and with the Pencil, then open **Pencil speed check**, draw for a
    few seconds and use **Copy results** to paste the numbers into a message.
 
 A plain `http://` address is enough for tracing and the speed check. Installing to the Home

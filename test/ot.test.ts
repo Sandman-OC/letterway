@@ -16,10 +16,10 @@ const SAVED = new Date('2026-12-17T03:00:00Z');
 const ivy: Profile = {
   id: 'civy01',
   name: 'Ivy',
-  settings: { pathWidth: 'medium', offPath: 'last-key', trail: 'pictures' },
+  settings: { pathWidth: 'medium', offPath: 'last-key', trail: 'pictures', form: 'joined', hand: 'left' },
   task: { letters: ['a', 't'], times: 2, done: { a: 1 } },
 };
-const leo: Profile = { id: 'cleo02', name: 'Leo', settings: { pathWidth: 'wide', offPath: 'stay', trail: 'pencil' }, task: null };
+const leo: Profile = { id: 'cleo02', name: 'Leo', settings: { pathWidth: 'wide', offPath: 'stay', trail: 'pencil', form: 'unjoined', hand: 'right' }, task: null };
 
 const pictures: PictureRecord[] = [
   { owner: 'shared', char: 'a', type: 'image/png', bytes: CAT },

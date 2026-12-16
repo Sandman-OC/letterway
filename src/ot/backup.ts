@@ -93,6 +93,8 @@ function readSettings(raw: unknown): Settings {
     pathWidth: pick(s.pathWidth, ['wide', 'medium', 'thin'], DEFAULT_SETTINGS.pathWidth),
     offPath: pick(s.offPath, ['stay', 'last-key', 'start'], DEFAULT_SETTINGS.offPath),
     trail: pick(s.trail, ['pictures', 'pencil'], DEFAULT_SETTINGS.trail),
+    form: pick(s.form, ['unjoined', 'joined'], DEFAULT_SETTINGS.form),
+    hand: pick(s.hand, ['right', 'left'], DEFAULT_SETTINGS.hand),
   };
 }
 

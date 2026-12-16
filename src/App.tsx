@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { findLetter, VICTORIAN_LETTERS } from './letters/victorian.ts';
+import { findLetter, VICTORIAN_LETTERS, type CharacterKind, type LetterVariant } from './letters/victorian.ts';
 import { letterDone, recordFinish, taskDone, type Profile, type Task } from './ot/model.ts';
 import { OtArea } from './ot/OtArea.tsx';
 import { loadSettings, saveSettings, type Settings } from './settings.ts';
@@ -10,8 +10,15 @@ import { SpeedCheck } from './ui/SpeedCheck.tsx';
 import { SettingsPanel } from './ui/SettingsPanel.tsx';
 import { usePictureUrl } from './ui/usePicture.ts';
 import { LetterGlyph } from './ui/LetterGlyph.tsx';
+import { CheckScreen } from './ui/CheckScreen.tsx';
 
-type Screen = { name: 'home' } | { name: 'trace'; char: string } | { name: 'speed' } | { name: 'ot' };
+type Screen = { name: 'home' } | { name: 'trace'; char: string } | { name: 'speed' } | { name: 'ot' } | { name: 'check' };
+
+const GROUPS: { kind: CharacterKind; title: string }[] = [
+  { kind: 'lower', title: 'Lower case' },
+  { kind: 'capital', title: 'Capitals' },
+  { kind: 'numeral', title: 'Numerals' },
+];
 
 export interface AppStatus {
   storage: 'kept' | 'may-be-cleared' | 'unknown';
@@ -64,6 +71,9 @@ export function App({ status }: { status: AppStatus }) {
       />
     );
   }
+  if (screen.name === 'check') {
+    return <CheckScreen initial={settings} onBack={() => setScreen({ name: 'home' })} />;
+  }
   if (screen.name === 'speed') {
     return <SpeedCheck settings={settings} onBack={home} />;
   }
@@ -84,14 +94,34 @@ export function App({ status }: { status: AppStatus }) {
           All done. Great tracing!
         </p>
       )}
-      <div className="letter-tiles">
-        {letters.map((c) => (
-          <LetterTile key={c} char={c} child={child?.id ?? null} task={task} onOpen={() => setScreen({ name: 'trace', char: c })} />
-        ))}
-      </div>
+      {GROUPS.map((g) => {
+        const shown = VICTORIAN_LETTERS.filter((l) => l.kind === g.kind && letters.includes(l.char));
+        if (shown.length === 0) return null;
+        return (
+          <section key={g.kind} aria-label={g.title}>
+            <h2 className="group-title">{g.title}</h2>
+            <div className="letter-tiles">
+              {shown.map((l) => (
+                <LetterTile
+                  key={l.char}
+                  char={l.char}
+                  name={l.name}
+                  variant={settings}
+                  child={child?.id ?? null}
+                  task={task}
+                  onOpen={() => setScreen({ name: 'trace', char: l.char })}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
       <SettingsPanel settings={settings} onChange={(s) => (child ? changeChild({ ...child, settings: s }) : setGuestSettings(s))} />
       <button type="button" className="wide-button" onClick={() => setScreen({ name: 'speed' })}>
         Pencil speed check
+      </button>
+      <button type="button" className="wide-button" onClick={() => setScreen({ name: 'check' })}>
+        Check the letters
       </button>
       <p className="status" data-testid="status">
         {status.offline === 'ready' ? 'Works offline. ' : status.offline === 'not-yet' ? 'Getting ready to work offline. ' : 'Offline use needs a secure (https) address. '}
@@ -105,7 +135,15 @@ export function App({ status }: { status: AppStatus }) {
   );
 }
 
-function LetterTile({ char, child, task, onOpen }: { char: string; child: string | null; task: Task | null; onOpen: () => void }) {
+function LetterTile(props: {
+  char: string;
+  name: string;
+  variant: LetterVariant;
+  child: string | null;
+  task: Task | null;
+  onOpen: () => void;
+}) {
+  const { char, name, variant, child, task, onOpen } = props;
   const url = usePictureUrl(child, char);
   const done = task ? (task.done[char] ?? 0) : 0;
   const finished = task ? letterDone(task, char) : false;
@@ -114,9 +152,9 @@ function LetterTile({ char, child, task, onOpen }: { char: string; child: string
       type="button"
       className={finished ? 'letter-tile letter-tile-done' : 'letter-tile'}
       onClick={onOpen}
-      aria-label={task ? `Trace ${char}, ${done} of ${task.times} done` : `Trace ${char}`}
+      aria-label={task ? `Trace ${name}, ${done} of ${task.times} done` : `Trace ${name}`}
     >
-      <LetterGlyph char={char} />
+      <LetterGlyph char={char} variant={variant} />
       {url && <img className="letter-picture" src={url} alt="" />}
       {task && (
         <span className="ticks" aria-hidden="true">

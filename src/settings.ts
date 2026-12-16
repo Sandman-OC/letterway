@@ -1,4 +1,5 @@
 import type { OffPathRule, PathWidth } from './engine/tracer.ts';
+import type { Hand, LetterForm } from './letters/victorian.ts';
 
 export type TrailKind = 'pictures' | 'pencil';
 
@@ -6,9 +7,17 @@ export interface Settings {
   pathWidth: PathWidth;
   offPath: OffPathRule;
   trail: TrailKind;
+  form: LetterForm;
+  hand: Hand;
 }
 
-export const DEFAULT_SETTINGS: Settings = { pathWidth: 'wide', offPath: 'stay', trail: 'pictures' };
+export const DEFAULT_SETTINGS: Settings = {
+  pathWidth: 'wide',
+  offPath: 'stay',
+  trail: 'pictures',
+  form: 'unjoined',
+  hand: 'right',
+};
 
 const KEY = 'settings';
 

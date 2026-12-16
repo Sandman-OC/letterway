@@ -1,5 +1,6 @@
 import { planRestore, type Backup } from '../ot/backup.ts';
 import { pictureKey, type Profile } from '../ot/model.ts';
+import { DEFAULT_SETTINGS } from '../settings.ts';
 import { applyChanges, getValue, setValue } from './db.ts';
 import { pictureKeys, storedPicture } from './pictures.ts';
 
@@ -8,7 +9,9 @@ const PIN = 'pin';
 const ACTIVE = 'child';
 
 export async function loadProfiles(): Promise<Profile[]> {
-  return (await getValue<Profile[]>(PROFILES)) ?? [];
+  const saved = (await getValue<Profile[]>(PROFILES)) ?? [];
+  // Profiles saved before a setting existed take its default.
+  return saved.map((p) => ({ ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } }));
 }
 
 export async function saveProfiles(profiles: Profile[]): Promise<void> {
