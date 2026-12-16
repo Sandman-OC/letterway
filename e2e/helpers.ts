@@ -75,6 +75,15 @@ export async function evidence(page: Page, name: string): Promise<void> {
   const dir = process.env.E2E_EVIDENCE_DIR;
   if (!dir) return;
   await afterDraw(page);
+  // A picture taken mid-animation (the finish panel's mascot pops in) shows it half drawn.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   await page.screenshot({ path: join(dir, `${name}.png`) });
 }
 
