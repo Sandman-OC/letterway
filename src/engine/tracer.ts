@@ -1,0 +1,185 @@
+import {
+  distance,
+  nearestInWindow,
+  pointAt,
+  sampleStroke,
+  type Point,
+  type SampledStroke,
+} from './geometry.ts';
+import type { CharacterDef } from '../letters/victorian.ts';
+
+export type PathWidth = 'wide' | 'medium' | 'thin';
+/** What leaving the path band does (PLAN.md, "How tracing works", rule 5). */
+export type OffPathRule = 'stay' | 'last-key' | 'start';
+
+export interface TraceOptions {
+  pathWidth: PathWidth;
+  offPath: OffPathRule;
+}
+
+/** Half the path band's width, in body units. */
+export const HALF_WIDTH: Record<PathWidth, number> = {
+  wide: 0.22,
+  medium: 0.15,
+  thin: 0.09,
+};
+
+/**
+ * How far along the stroke the nearest point is searched beyond the current
+ * progress. It must exceed the largest step between two checked pointer
+ * positions (half the band width, see `move`) and stay well below the distance
+ * along a stroke between two parts of it that lie side by side, such as a's
+ * upstroke and the stem it comes back down.
+ */
+export const LOOK_AHEAD = 0.3;
+const LOOK_BACK = 0.05;
+/** Progress this close to the end counts as reaching the red end dot. */
+const END_TOLERANCE = 0.03;
+
+export type TraceEvent =
+  | { type: 'missed' }
+  | { type: 'started'; stroke: number }
+  | { type: 'resumed'; stroke: number }
+  | { type: 'progress'; stroke: number; progress: number }
+  | { type: 'off-path'; stroke: number; rule: OffPathRule; progress: number }
+  | { type: 'stroke-done'; stroke: number }
+  | { type: 'letter-done' };
+
+type Phase = 'waiting' | 'drawing' | 'off' | 'done';
+
+export class Tracer {
+  readonly strokes: SampledStroke[];
+  readonly options: TraceOptions;
+  strokeIndex = 0;
+  /** Distance travelled along the current stroke, in body units. */
+  progress = 0;
+  /** How many of the current stroke's key points have been passed. */
+  keysPassed = 0;
+  phase: Phase = 'waiting';
+  private last: Point | null = null;
+
+  constructor(letter: CharacterDef, options: TraceOptions) {
+    this.strokes = letter.strokes.map(sampleStroke);
+    this.options = options;
+  }
+
+  get halfWidth(): number {
+    return HALF_WIDTH[this.options.pathWidth];
+  }
+
+  get stroke(): SampledStroke | undefined {
+    return this.strokes[this.strokeIndex];
+  }
+
+  /** The point the child must touch to start or carry on. */
+  get head(): Point | undefined {
+    const s = this.stroke;
+    return s && pointAt(s, this.progress);
+  }
+
+  get done(): boolean {
+    return this.phase === 'done';
+  }
+
+  private touchRadius(): number {
+    return Math.max(this.halfWidth, 0.12);
+  }
+
+  down(p: Point): TraceEvent[] {
+    const head = this.head;
+    if (this.phase === 'done' || !head) return [{ type: 'missed' }];
+    if (distance(p, head) > this.touchRadius()) return [{ type: 'missed' }];
+    const fresh = this.progress === 0;
+    this.phase = 'drawing';
+    this.last = p;
+    return [{ type: fresh ? 'started' : 'resumed', stroke: this.strokeIndex }];
+  }
+
+  move(p: Point): TraceEvent[] {
+    if (this.phase === 'off') {
+      // Coming back to the head without lifting carries on from there.
+      const head = this.head;
+      if (head && distance(p, head) <= this.touchRadius()) {
+        this.phase = 'drawing';
+        this.last = p;
+        return [{ type: 'resumed', stroke: this.strokeIndex }];
+      }
+      return [];
+    }
+    if (this.phase !== 'drawing' || !this.last) return [];
+    // A fast finger can jump further between two events than the band is wide.
+    // Checking the straight line between them in small steps means a jump
+    // across empty space leaves the path instead of skipping ahead.
+    const from = this.last;
+    const gap = distance(from, p);
+    const steps = Math.max(1, Math.ceil(gap / (this.halfWidth / 2)));
+    const events: TraceEvent[] = [];
+    for (let i = 1; i <= steps; i++) {
+      const q = { x: from.x + ((p.x - from.x) * i) / steps, y: from.y + ((p.y - from.y) * i) / steps };
+      const stepEvents = this.step(q);
+      events.push(...stepEvents);
+      if (this.phase !== 'drawing') break;
+    }
+    this.last = p;
+    return events;
+  }
+
+  up(): TraceEvent[] {
+    if (this.phase === 'drawing' || this.phase === 'off') this.phase = 'waiting';
+    this.last = null;
+    return [];
+  }
+
+  private step(q: Point): TraceEvent[] {
+    const stroke = this.stroke!;
+    const near = nearestInWindow(stroke, q, this.progress - LOOK_BACK, this.progress + LOOK_AHEAD);
+    if (near.dist > this.halfWidth) return [this.leavePath()];
+    const s = stroke.arc[near.index]!;
+    if (s <= this.progress) return [];
+    this.progress = s;
+    while (this.keysPassed < stroke.keyArcs.length && this.progress >= stroke.keyArcs[this.keysPassed]! - 0.02) {
+      this.keysPassed++;
+    }
+    const events: TraceEvent[] = [{ type: 'progress', stroke: this.strokeIndex, progress: this.progress }];
+    if (this.progress >= stroke.length - END_TOLERANCE) {
+      events.push({ type: 'stroke-done', stroke: this.strokeIndex });
+      this.strokeIndex++;
+      this.progress = 0;
+      this.keysPassed = 0;
+      this.last = null;
+      if (this.strokeIndex >= this.strokes.length) {
+        this.phase = 'done';
+        events.push({ type: 'letter-done' });
+      } else {
+        // The next stroke starts with a new touch on its own start dot.
+        this.phase = 'waiting';
+      }
+    }
+    return events;
+  }
+
+  private leavePath(): TraceEvent {
+    const stroke = this.stroke!;
+    const rule = this.options.offPath;
+    if (rule === 'start') {
+      this.progress = 0;
+      this.keysPassed = 0;
+    } else if (rule === 'last-key') {
+      const passed = stroke.keyArcs.slice(0, this.keysPassed).filter((k) => k <= this.progress);
+      this.progress = passed.length > 0 ? passed[passed.length - 1]! : 0;
+      this.keysPassed = passed.length;
+    }
+    this.phase = 'off';
+    return { type: 'off-path', stroke: this.strokeIndex, rule, progress: this.progress };
+  }
+}
+
+/**
+ * Arc lengths along a stroke where the child's picture is stamped: evenly
+ * spaced from the start up to the progress reached.
+ */
+export function stampArcs(progress: number, spacing: number): number[] {
+  const arcs: number[] = [];
+  for (let s = 0; s <= progress + 1e-9; s += spacing) arcs.push(s);
+  return arcs;
+}
