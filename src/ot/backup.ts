@@ -1,3 +1,4 @@
+import { readProgress } from '../play/stars.ts';
 import { DEFAULT_SETTINGS, type Settings } from '../settings.ts';
 import { readPictureKey, type PictureOwner, type Profile, type Task } from './model.ts';
 
@@ -87,6 +88,8 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
+const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
+
 function readSettings(raw: unknown): Settings {
   const s = isRecord(raw) ? raw : {};
   return {
@@ -95,6 +98,14 @@ function readSettings(raw: unknown): Settings {
     trail: pick(s.trail, ['pictures', 'pencil'], DEFAULT_SETTINGS.trail),
     form: pick(s.form, ['unjoined', 'joined'], DEFAULT_SETTINGS.form),
     hand: pick(s.hand, ['right', 'left'], DEFAULT_SETTINGS.hand),
+    size: pick(s.size, ['big', 'medium', 'small'], DEFAULT_SETTINGS.size),
+    easyKeys: flag(s.easyKeys, DEFAULT_SETTINGS.easyKeys),
+    drawOnModel: flag(s.drawOnModel, DEFAULT_SETTINGS.drawOnModel),
+    showModel: flag(s.showModel, DEFAULT_SETTINGS.showModel),
+    demoSpeed: pick(s.demoSpeed, ['slow', 'normal', 'fast'], DEFAULT_SETTINGS.demoSpeed),
+    sayNames: flag(s.sayNames, DEFAULT_SETTINGS.sayNames),
+    mode: pick(s.mode, ['normal', 'five-stars'], DEFAULT_SETTINGS.mode),
+    locked: flag(s.locked, DEFAULT_SETTINGS.locked),
   };
 }
 
@@ -117,7 +128,7 @@ function readProfile(raw: unknown): Profile {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id || raw.id === 'shared' || typeof raw.name !== 'string') {
     throw new BackupError('A child in this file is damaged.');
   }
-  return { id: raw.id, name: raw.name, settings: readSettings(raw.settings), task: readTask(raw.task) };
+  return { id: raw.id, name: raw.name, settings: readSettings(raw.settings), task: readTask(raw.task), progress: readProgress(raw.progress) };
 }
 
 function readOwner(raw: unknown, ids: Set<string>): PictureOwner {

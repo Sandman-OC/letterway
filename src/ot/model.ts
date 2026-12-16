@@ -1,3 +1,4 @@
+import type { Progress } from '../play/stars.ts';
 import { DEFAULT_SETTINGS, type Settings } from '../settings.ts';
 
 /** The letters the OT has set a child, and how far the child has got. */
@@ -15,6 +16,8 @@ export interface Profile {
   name: string;
   settings: Settings;
   task: Task | null;
+  /** Stars per character. Files from before stars existed have none. */
+  progress?: Progress;
 }
 
 /** Whose picture set a picture belongs to: the shared default set, or one child's. */
@@ -29,7 +32,7 @@ export function newProfileId(): string {
 }
 
 export function newProfile(name: string): Profile {
-  return { id: newProfileId(), name: name.trim(), settings: { ...DEFAULT_SETTINGS }, task: null };
+  return { id: newProfileId(), name: name.trim(), settings: { ...DEFAULT_SETTINGS }, task: null, progress: {} };
 }
 
 export function setTask(letters: string[], times: number): Task | null {

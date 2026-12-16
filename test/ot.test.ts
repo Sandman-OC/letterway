@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BackupError, childBackup, encodeBackup, everythingBackup, parseBackup, planRestore, type PictureRecord } from '../src/ot/backup.ts';
+import { DEFAULT_SETTINGS } from '../src/settings.ts';
 import { letterDone, pictureKey, recordFinish, setTask, taskDone, type Profile } from '../src/ot/model.ts';
 
 const png = (name: string) => new Uint8Array(readFileSync(join(import.meta.dirname, '..', 'public', name)));
@@ -16,10 +17,12 @@ const SAVED = new Date('2026-12-17T03:00:00Z');
 const ivy: Profile = {
   id: 'civy01',
   name: 'Ivy',
-  settings: { pathWidth: 'medium', offPath: 'last-key', trail: 'pictures', form: 'joined', hand: 'left' },
+  settings: { ...DEFAULT_SETTINGS, pathWidth: 'medium', offPath: 'last-key', form: 'joined', hand: 'left', size: 'small', mode: 'five-stars', locked: true },
   task: { letters: ['a', 't'], times: 2, done: { a: 1 } },
+  // PLAN.md: a child's file holds their history; their stars go with them.
+  progress: { a: { traced: 7, best: 5, step: 2 } },
 };
-const leo: Profile = { id: 'cleo02', name: 'Leo', settings: { pathWidth: 'wide', offPath: 'stay', trail: 'pencil', form: 'unjoined', hand: 'right' }, task: null };
+const leo: Profile = { id: 'cleo02', name: 'Leo', settings: { ...DEFAULT_SETTINGS, trail: 'pencil' }, task: null, progress: {} };
 
 const pictures: PictureRecord[] = [
   { owner: 'shared', char: 'a', type: 'image/png', bytes: CAT },
