@@ -7,17 +7,37 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BackupError, childBackup, encodeBackup, everythingBackup, parseBackup, planRestore, type PictureRecord } from '../src/ot/backup.ts';
 import { DEFAULT_SETTINGS } from '../src/settings.ts';
+import { clipKey, type ClipRecord } from '../src/sound/clips.ts';
 import { letterDone, pictureKey, recordFinish, setTask, taskDone, type Profile } from '../src/ot/model.ts';
 
 const png = (name: string) => new Uint8Array(readFileSync(join(import.meta.dirname, '..', 'public', name)));
 const DOG = png('icon-192.png');
 const CAT = png('apple-touch-icon.png');
 const SAVED = new Date('2026-12-17T03:00:00Z');
+// Speech recorded as WAV, as a stand-in for the OT saying a letter's name and sound.
+const wav = (name: string) => new Uint8Array(readFileSync(join(import.meta.dirname, '..', 'e2e', 'fixtures', name)));
+const SAY_A = wav('say-a.wav');
+const SOUND_A = wav('sound-a.wav');
 
 const ivy: Profile = {
   id: 'civy01',
   name: 'Ivy',
-  settings: { ...DEFAULT_SETTINGS, pathWidth: 'medium', offPath: 'last-key', form: 'joined', hand: 'left', size: 'small', mode: 'five-stars', locked: true },
+  settings: {
+    ...DEFAULT_SETTINGS,
+    pathWidth: 'medium',
+    offPath: 'last-key',
+    form: 'joined',
+    hand: 'left',
+    size: 'small',
+    mode: 'five-stars',
+    locked: true,
+    trail: 'stickers',
+    stickers: 'sea',
+    handTone: 'brown',
+    spoken: 'sound',
+    effects: false,
+    offPathSound: false,
+  },
   task: { letters: ['a', 't'], times: 2, done: { a: 1 } },
   // PLAN.md: a child's file holds their history; their stars go with them.
   progress: { a: { traced: 7, best: 5, step: 2 } },
@@ -98,6 +118,47 @@ test('restoring a whole backup replaces every child and every picture', () => {
   );
   assert.deepEqual(plan.deleteKeys, keys);
   assert.equal(plan.pictures.length, 4);
+});
+
+// PLAN.md: "the OT can record her own voice for letters, sounds and words";
+// her recordings of each character are kept with everything else the backup file carries.
+const clips: ClipRecord[] = [
+  { kind: 'name', char: 'a', type: 'audio/wav', bytes: SAY_A },
+  { kind: 'sound', char: 'a', type: 'audio/wav', bytes: SOUND_A },
+];
+
+test("a whole backup carries the OT's voice recordings, and restoring it replaces the device's", () => {
+  const backup = parseBackup(encodeBackup(everythingBackup([ivy], [], [], SAVED, undefined, clips)));
+  assert.deepEqual(
+    backup.clips.map((r) => [r.kind, r.char, r.type]),
+    [
+      ['name', 'a', 'audio/wav'],
+      ['sound', 'a', 'audio/wav'],
+    ],
+  );
+  assert.deepEqual(backup.clips[0]!.bytes, SAY_A);
+  assert.deepEqual(backup.clips[1]!.bytes, SOUND_A);
+  const onDevice = [clipKey('name', 'b'), clipKey('name', 'a')];
+  const plan = planRestore(backup, [], onDevice);
+  assert.deepEqual(plan.deleteKeys, ['recording:name:b', 'recording:name:a']);
+  assert.equal(plan.clips.length, 2);
+});
+
+test("a child's file brings the OT's recordings, adding only those the device does not have", () => {
+  const backup = parseBackup(encodeBackup(childBackup(ivy, [], [], SAVED, undefined, clips)));
+  assert.equal(backup.clips.length, 2);
+  const plan = planRestore(backup, [leo], [clipKey('name', 'a')]);
+  assert.deepEqual(
+    plan.clips.map((r) => [r.kind, r.char]),
+    [['sound', 'a']],
+  );
+  assert.deepEqual(plan.deleteKeys, []);
+});
+
+test('a backup saved before voice recordings existed reads with none', () => {
+  const older = JSON.parse(encodeBackup(everythingBackup([leo], [], [], SAVED, undefined, clips)));
+  delete older.clips;
+  assert.deepEqual(parseBackup(JSON.stringify(older)).clips, []);
 });
 
 test('a task is done once each of its letters is traced the set number of times', () => {

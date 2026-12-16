@@ -1,6 +1,8 @@
 import type { OffPathRule, PathWidth } from '../engine/tracer.ts';
 import type { Hand, LetterForm } from '../letters/victorian.ts';
-import type { DemoSpeed, LetterSize, PlayMode, Settings, TrailKind } from '../settings.ts';
+import { STICKER_SETS, type StickerSet } from '../art/stickers.ts';
+import type { DemoSpeed, LetterSize, PlayMode, Settings, Spoken, TrailKind } from '../settings.ts';
+import type { HandTone } from './demoHand.ts';
 
 interface Choice<T extends string> {
   value: T;
@@ -21,6 +23,7 @@ const OFF_PATH: Choice<OffPathRule>[] = [
 
 const TRAILS: Choice<TrailKind>[] = [
   { value: 'pictures', label: 'Pictures' },
+  { value: 'stickers', label: 'Stickers' },
   { value: 'pencil', label: 'Pencil line' },
 ];
 
@@ -50,6 +53,21 @@ const SPEEDS: Choice<DemoSpeed>[] = [
   { value: 'normal', label: 'Normal' },
   { value: 'fast', label: 'Fast' },
 ];
+
+const TONES: Choice<HandTone>[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'tan', label: 'Tan' },
+  { value: 'brown', label: 'Brown' },
+  { value: 'dark', label: 'Dark' },
+];
+
+const SPOKEN: Choice<Spoken>[] = [
+  { value: 'name', label: 'Its name' },
+  { value: 'sound', label: 'Its sound' },
+];
+
+const STICKERS: Choice<StickerSet>[] = STICKER_SETS;
 
 type Switch = 'on' | 'off';
 const ON_OFF: Choice<Switch>[] = [
@@ -97,7 +115,7 @@ interface PanelProps {
 
 export function SettingsPanel({ settings, onChange, showLock = false }: PanelProps) {
   const set = <K extends keyof Settings>(key: K) => (value: Settings[K]) => onChange({ ...settings, [key]: value });
-  const toggle = (key: 'easyKeys' | 'drawOnModel' | 'showModel' | 'sayNames' | 'locked') => ({
+  const toggle = (key: 'easyKeys' | 'drawOnModel' | 'showModel' | 'sayNames' | 'effects' | 'offPathSound' | 'locked') => ({
     value: (settings[key] ? 'on' : 'off') as Switch,
     onChange: (v: Switch) => onChange({ ...settings, [key]: v === 'on' }),
   });
@@ -108,11 +126,16 @@ export function SettingsPanel({ settings, onChange, showLock = false }: PanelPro
       <Group name="pathWidth" legend="Path width" choices={WIDTHS} value={settings.pathWidth} onChange={set('pathWidth')} />
       <Group name="offPath" legend="Going off the path" choices={OFF_PATH} value={settings.offPath} onChange={set('offPath')} />
       <Group name="trail" legend="Trail" choices={TRAILS} value={settings.trail} onChange={set('trail')} />
+      {settings.trail === 'stickers' && <Group name="stickers" legend="Stickers" choices={STICKERS} value={settings.stickers} onChange={set('stickers')} />}
       <Group name="easyKeys" legend="Easier key points" choices={ON_OFF} {...toggle('easyKeys')} />
       <Group name="drawOnModel" legend="Draw only on the model" choices={ON_OFF} {...toggle('drawOnModel')} />
       <Group name="showModel" legend="Show the model" choices={ON_OFF} {...toggle('showModel')} />
       <Group name="demoSpeed" legend="Demo speed" choices={SPEEDS} value={settings.demoSpeed} onChange={set('demoSpeed')} />
+      <Group name="handTone" legend="Demo hand" choices={TONES} value={settings.handTone} onChange={set('handTone')} />
       <Group name="sayNames" legend="Say letter names" choices={ON_OFF} {...toggle('sayNames')} />
+      {settings.sayNames && <Group name="spoken" legend="Say" choices={SPOKEN} value={settings.spoken} onChange={set('spoken')} />}
+      <Group name="effects" legend="Sound effects" choices={ON_OFF} {...toggle('effects')} />
+      <Group name="offPathSound" legend="Sound when going off the path" choices={ON_OFF} {...toggle('offPathSound')} />
       <Group name="form" legend="Letter form" choices={FORMS} value={settings.form} onChange={set('form')} />
       <Group name="hand" legend="Formations" choices={HANDS} value={settings.hand} onChange={set('hand')} />
       {showLock && <Group name="locked" legend="Settings panel" choices={LOCK} {...toggle('locked')} />}

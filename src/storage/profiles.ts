@@ -4,9 +4,11 @@ import { attemptKey } from '../reports/attempt.ts';
 import { DEFAULT_SETTINGS } from '../settings.ts';
 import { attemptKeys } from './attempts.ts';
 import { applyChanges, getValue, setValue } from './db.ts';
+import { clipKey } from '../sound/clips.ts';
 import { pictureKeys, storedPicture } from './pictures.ts';
 import { recordingKey, type WordList } from '../words/model.ts';
 import { loadWordLists, recordingKeys, storedRecording, WORD_LISTS } from './words.ts';
+import { clipKeys, storedClip } from './clips.ts';
 
 const PROFILES = 'profiles';
 const PIN = 'pin';
@@ -53,7 +55,7 @@ export function saveActiveChild(id: string | null): void {
 
 /** Restores a backup in one transaction and returns the children and word lists the device now has. */
 export async function restoreBackup(backup: Backup, current: Profile[]): Promise<{ profiles: Profile[]; wordLists: WordList[] }> {
-  const keys = [...(await pictureKeys()), ...(await attemptKeys()), ...(await recordingKeys())];
+  const keys = [...(await pictureKeys()), ...(await attemptKeys()), ...(await recordingKeys()), ...(await clipKeys())];
   const plan = planRestore(backup, current, keys, await loadWordLists());
   await applyChanges([
     ...plan.deleteKeys.map((key) => ({ key, value: undefined })),
@@ -61,6 +63,7 @@ export async function restoreBackup(backup: Backup, current: Profile[]): Promise
     ...plan.attempts.map((a) => ({ key: attemptKey(a), value: a })),
     ...plan.recordings.map((r) => ({ key: recordingKey(r.word), value: storedRecording(r) })),
     { key: WORD_LISTS, value: plan.wordLists },
+    ...plan.clips.map((c) => ({ key: clipKey(c.kind, c.char), value: storedClip(c) })),
     { key: PROFILES, value: plan.profiles },
   ]);
   return { profiles: plan.profiles, wordLists: plan.wordLists };

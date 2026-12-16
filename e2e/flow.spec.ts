@@ -39,18 +39,19 @@ test('home has four activities; a letter opens by saying its name and showing th
   await openCharacter(page, 'a');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'playing');
   // Lower-case letters are spoken as their capital, which voices read as the letter's name.
-  expect(await spoken(page)).toEqual(['A']);
+  // The name is said once the app has looked for the OT's own recording of it, so it is waited for.
+  await expect.poll(() => spoken(page)).toEqual(['A']);
   await page.waitForTimeout(1500);
   await evidence(page, 'a-demo');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'stopped', { timeout: 10_000 });
   await page.getByRole('button', { name: 'Say a' }).click();
-  expect(await spoken(page)).toEqual(['A', 'A']);
+  await expect.poll(() => spoken(page)).toEqual(['A', 'A']);
   await page.getByRole('button', { name: 'Show me' }).click();
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'playing');
 
   await page.getByRole('button', { name: 'Back' }).click();
   await openCharacter(page, 'capital E');
-  expect(await spoken(page)).toEqual(['A', 'A', 'capital E']);
+  await expect.poll(() => spoken(page)).toEqual(['A', 'A', 'capital E']);
 });
 
 test('names stay quiet when the OT turns them off', async ({ page }) => {

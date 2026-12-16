@@ -16,6 +16,7 @@ import { CheckScreen } from './ui/CheckScreen.tsx';
 import { wordId } from './letters/words.ts';
 import { loadWordLists, saveWordLists } from './storage/words.ts';
 import { listsFor, type WordList } from './words/model.ts';
+import { Mascot } from './art/Mascot.tsx';
 
 type ActivityId = 'shapes' | 'lower' | 'capital' | 'numeral';
 
@@ -240,6 +241,7 @@ export function App({ status }: { status: AppStatus }) {
   return (
     <main className="home">
       <header className="home-head">
+        <Mascot mood="wave" className="home-mascot" />
         <h1>{child ? `${child.name}'s letters` : 'Trace a letter'}</h1>
         {gear}
         <button type="button" className="ot-button" onClick={() => setScreen({ name: 'ot' })}>

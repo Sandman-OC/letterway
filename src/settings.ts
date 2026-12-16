@@ -1,7 +1,11 @@
 import type { OffPathRule, PathWidth } from './engine/tracer.ts';
+import type { StickerSet } from './art/stickers.ts';
 import type { Hand, LetterForm } from './letters/victorian.ts';
+import type { HandTone } from './ui/demoHand.ts';
 
-export type TrailKind = 'pictures' | 'pencil';
+export type TrailKind = 'pictures' | 'stickers' | 'pencil';
+/** What the voice says as a character opens: its name, or its sound (from the OT's recordings). */
+export type Spoken = 'name' | 'sound';
 /** How much of the tracing area the letter fills. */
 export type LetterSize = 'big' | 'medium' | 'small';
 export type DemoSpeed = 'slow' | 'normal' | 'fast';
@@ -12,6 +16,8 @@ export interface Settings {
   pathWidth: PathWidth;
   offPath: OffPathRule;
   trail: TrailKind;
+  /** The sticker set the trail uses when the trail is stickers. */
+  stickers: StickerSet;
   form: LetterForm;
   hand: Hand;
   size: LetterSize;
@@ -22,8 +28,14 @@ export interface Settings {
   /** The path and dotted model are shown; off, only the start dot is. */
   showModel: boolean;
   demoSpeed: DemoSpeed;
+  handTone: HandTone;
   /** The device's voice says each character's name when it opens. */
   sayNames: boolean;
+  spoken: Spoken;
+  /** Short sounds for starting, finishing a stroke and finishing a character. */
+  effects: boolean;
+  /** A low sound when the finger leaves the path. */
+  offPathSound: boolean;
   mode: PlayMode;
   /** The settings panel asks for the OT PIN before it opens. */
   locked: boolean;
@@ -33,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pathWidth: 'wide',
   offPath: 'stay',
   trail: 'pictures',
+  stickers: 'stars',
   form: 'unjoined',
   hand: 'right',
   size: 'big',
@@ -40,7 +53,11 @@ export const DEFAULT_SETTINGS: Settings = {
   drawOnModel: true,
   showModel: true,
   demoSpeed: 'normal',
+  handTone: 'light',
   sayNames: true,
+  spoken: 'name',
+  effects: true,
+  offPathSound: true,
   mode: 'normal',
   locked: false,
 };

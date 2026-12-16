@@ -10,6 +10,7 @@ import { ChildPage } from './ChildPage.tsx';
 import { describeTask, newProfile, type PictureOwner, type Profile } from './model.ts';
 import { PictureSet } from './PictureSet.tsx';
 import { PinGate } from './PinGate.tsx';
+import { RecordingsPage } from './Recordings.tsx';
 import { WorksheetPage } from '../worksheets/WorksheetPage.tsx';
 import type { WordList } from '../words/model.ts';
 import { WordListsPage } from '../words/WordListsPage.tsx';
@@ -21,6 +22,7 @@ type Page =
   | { name: 'pictures'; owner: PictureOwner; back: Page }
   | { name: 'backup' }
   | { name: 'word-lists' }
+  | { name: 'recordings' }
   | { name: 'worksheets'; child: string | null; back: Page }
   /** `owner` is a child's id, or GUEST for tracing with no child chosen. */
   | { name: 'report'; owner: string; back: Page }
@@ -68,6 +70,10 @@ export function OtArea({ profiles, active, guestSettings, onGuestSettings, onPro
   if (page.name === 'report') {
     const child = profiles.find((p) => p.id === page.owner);
     return <ReportPage owner={page.owner} name={child?.name ?? null} variant={child?.settings ?? guestSettings} onBack={() => setPage(page.back)} />;
+  }
+
+  if (page.name === 'recordings') {
+    return <RecordingsPage onBack={() => setPage({ name: 'children' })} />;
   }
 
   if (page.name === 'backup') {
@@ -178,13 +184,16 @@ export function OtArea({ profiles, active, guestSettings, onGuestSettings, onPro
           </button>
         </section>
         <section className="ot-panel">
-          <h2>Pictures, words, worksheets and files</h2>
+          <h2>Pictures, words, voice, worksheets and files</h2>
           <div className="row">
             <button type="button" onClick={() => setPage({ name: 'pictures', owner: 'shared', back: { name: 'children' } })}>
               Shared pictures
             </button>
             <button type="button" onClick={() => setPage({ name: 'word-lists' })}>
               Word lists
+            </button>
+            <button type="button" onClick={() => setPage({ name: 'recordings' })}>
+              Voice recordings
             </button>
             <button type="button" onClick={() => setPage({ name: 'worksheets', child: null, back: { name: 'children' } })}>
               Worksheets

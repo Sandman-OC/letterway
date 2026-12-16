@@ -1,0 +1,124 @@
+// Journeys for piece 8 of PLAN.md, voice and sound: "device voice and the OT's
+// own recordings; sound effects".
+//
+// These run in Chromium with a stand-in microphone: Playwright's WebKit on
+// Windows has no Web Audio or microphone, while Safari on the iPad has both.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { chooseSetting, drag, evidence, openCharacter, openOtArea, recordSounds, recordSpeech, sounds, spoken, strokePath, traceStroke } from './helpers.ts';
+
+async function traceA(page: Page): Promise<void> {
+  await traceStroke(page, 0, 0.55);
+  const path = await strokePath(page, 0);
+  await drag(page, path.slice(Math.round(path.length * 0.55) - 1));
+}
+
+const recordings = (page: Page) => sounds(page).then((all) => all.flatMap((s) => (s.kind === 'recording' ? [s.key] : [])));
+const effects = (page: Page) => sounds(page).then((all) => all.flatMap((s) => (s.kind === 'effect' ? [s.effect] : [])));
+
+/** Records one clip of about a second on the Voice recordings page, from the stand-in microphone. */
+async function recordClip(page: Page, char: string, kind: 'Name' | 'Sound'): Promise<void> {
+  const slot = page.getByTestId(`recording-row-${char}`).getByRole('group', { name: new RegExp(`${kind.toLowerCase()}$`) });
+  await slot.getByRole('button', { name: 'Record', exact: true }).click();
+  await expect(slot.getByRole('button', { name: '● Stop' })).toBeVisible();
+  await page.waitForTimeout(900);
+  await slot.getByRole('button', { name: '● Stop' }).click();
+  await expect(slot.getByRole('button', { name: 'Play' })).toBeVisible();
+}
+
+test("the OT records a's name and sound; a plays her recording as it opens, b with none says its name", async ({ page }) => {
+  await recordSpeech(page);
+  await recordSounds(page);
+  await page.goto('/');
+  await openOtArea(page);
+  await page.getByRole('button', { name: 'Voice recordings' }).click();
+  await recordClip(page, 'a', 'Name');
+  await recordClip(page, 'a', 'Sound');
+  await evidence(page, 'recordings-page');
+  await page.getByTestId('recording-row-a').getByRole('group', { name: "a's name" }).getByRole('button', { name: 'Play' }).click();
+  await expect.poll(() => recordings(page)).toEqual(['recording:name:a']);
+
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await openCharacter(page, 'a');
+  await expect.poll(() => recordings(page)).toEqual(['recording:name:a', 'recording:name:a']);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await openCharacter(page, 'b');
+  await expect.poll(() => spoken(page)).toEqual(['B']);
+
+  await chooseSetting(page, 'Say', 'Its sound');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await openCharacter(page, 'a');
+  await expect.poll(() => recordings(page)).toEqual(['recording:name:a', 'recording:name:a', 'recording:sound:a']);
+  // b has no sound recorded; the device's voice says its name instead.
+  await page.getByRole('button', { name: 'Back' }).click();
+  await openCharacter(page, 'b');
+  await expect.poll(() => spoken(page)).toEqual(['B', 'B']);
+  // The device's voice was never used for a.
+  expect(await spoken(page)).not.toContain('A');
+});
+
+test("a backup file brings the OT's recording to another device, where a plays it", async ({ page }, info) => {
+  await recordSpeech(page);
+  await recordSounds(page);
+  const wav = readFileSync(join(import.meta.dirname, 'fixtures', 'say-a.wav'));
+  const file = info.outputPath('backup-with-voice.json');
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(
+    file,
+    JSON.stringify({
+      app: 'letter-tracing-backup',
+      version: 1,
+      kind: 'everything',
+      savedAt: '2026-12-17T03:00:00.000Z',
+      profiles: [],
+      pictures: [],
+      clips: [{ kind: 'name', char: 'a', type: 'audio/wav', data: wav.toString('base64') }],
+    }),
+  );
+  await page.goto('/');
+  await openOtArea(page);
+  await page.getByRole('button', { name: 'Backup and sharing' }).click();
+  await page.getByTestId('open-backup').setInputFiles(file);
+  await page.getByRole('button', { name: 'Replace everything' }).click();
+  await expect(page.getByRole('status')).toHaveText('Restored 0 children, 0 pictures and 1 voice recording.');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await openCharacter(page, 'a');
+  await expect.poll(() => sounds(page)).toEqual([{ kind: 'recording', key: 'recording:name:a', seconds: 1.16 }]);
+  expect(await spoken(page)).toEqual([]);
+});
+
+test('effects play as a stroke starts, as it reaches its end dot and as the letter finishes; the switch turns them off', async ({ page }) => {
+  await recordSounds(page);
+  await page.goto('/');
+  // A touch before the letter opens, as a child's tap on a tile, lets the browser start sound.
+  await openCharacter(page, 'a');
+  await traceA(page);
+  await expect(page.getByRole('status')).toContainText('Well done');
+  // a is one stroke, lifted part way: it starts once and resumes once, which is silent.
+  await expect.poll(() => effects(page)).toEqual(['start', 'stroke', 'finish']);
+
+  await chooseSetting(page, 'Sound effects', 'Off');
+  await page.getByRole('button', { name: 'Again', exact: true }).click();
+  await traceA(page);
+  await expect(page.getByRole('status')).toContainText('Well done');
+  expect(await effects(page)).toEqual(['start', 'stroke', 'finish']);
+});
+
+test('going off the path plays its own sound, which has its own switch', async ({ page }) => {
+  await recordSounds(page);
+  await page.goto('/');
+  await openCharacter(page, 't');
+  const path = await strokePath(page, 0);
+  const start = path[0]!;
+  const offPath = async () => drag(page, [start, path[2]!, { x: start.x + 400, y: start.y + 60 }]);
+  await offPath();
+  await expect.poll(() => effects(page)).toEqual(['start', 'off-path']);
+
+  await chooseSetting(page, 'Sound when going off the path', 'Off');
+  await page.getByRole('button', { name: 'Again', exact: true }).click();
+  await offPath();
+  await expect.poll(() => effects(page)).toEqual(['start', 'off-path', 'start']);
+});

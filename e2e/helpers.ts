@@ -202,3 +202,33 @@ export async function recordSpeech(page: Page): Promise<void> {
 export function spoken(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
 }
+
+/** How many pixels of one layer are within `within` (summed over red, green and blue) of colour `rgb`. */
+export async function layerPixelsNear(page: Page, layer: 'trail' | 'tip', rgb: [number, number, number], within = 24): Promise<number> {
+  await afterDraw(page);
+  return page.evaluate(
+    ({ layer, rgb, within }) => {
+      const c = document.querySelector<HTMLCanvasElement>(`canvas.trace-${layer}`)!;
+      const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3]! > 200 && Math.abs(data[i]! - rgb[0]) + Math.abs(data[i + 1]! - rgb[1]) + Math.abs(data[i + 2]! - rgb[2]) < within) n++;
+      }
+      return n;
+    },
+    { layer, rgb, within },
+  );
+}
+
+/** What the app plays (effects and the OT's recordings), collected in `window.__sounds` from its `app-sound` events. */
+export async function recordSounds(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const heard: unknown[] = [];
+    Object.assign(window, { __sounds: heard });
+    window.addEventListener('app-sound', (e) => heard.push((e as CustomEvent).detail));
+  });
+}
+
+export function sounds(page: Page): Promise<({ kind: 'effect'; effect: string } | { kind: 'recording'; key: string; seconds: number })[]> {
+  return page.evaluate(() => (window as unknown as { __sounds: never[] }).__sounds);
+}

@@ -1,0 +1,41 @@
+// Voice and sound in PLAN.md (piece 8): "The device's Australian English voice
+// for letter names; the OT can record her own voice for letters, sounds and
+// words; original sound effects", and the off-path rule "with or without a sound".
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chooseClip, type ClipKind } from '../src/sound/clips.ts';
+import { effectFor } from '../src/sound/effects.ts';
+import { DEFAULT_SETTINGS } from '../src/settings.ts';
+
+const kept = (...kinds: ClipKind[]) => new Set(kinds);
+
+test("a letter plays the OT's recording of its name, else the device's voice", () => {
+  assert.equal(chooseClip('name', kept('name', 'sound')), 'name');
+  assert.equal(chooseClip('name', kept('sound')), 'device');
+  assert.equal(chooseClip('name', kept()), 'device');
+});
+
+test('with Say set to its sound, a letter plays the recorded sound, falling back to its name', () => {
+  assert.equal(chooseClip('sound', kept('name', 'sound')), 'sound');
+  assert.equal(chooseClip('sound', kept('name')), 'name');
+  // The device's voice cannot make a letter's sound, so it says the name.
+  assert.equal(chooseClip('sound', kept()), 'device');
+});
+
+test('tracing milestones play effects; dragging along the path and a missed start play none', () => {
+  const on = DEFAULT_SETTINGS;
+  assert.equal(effectFor({ type: 'started', stroke: 0 }, on), 'start');
+  assert.equal(effectFor({ type: 'stroke-done', stroke: 0 }, on), 'stroke');
+  assert.equal(effectFor({ type: 'letter-done' }, on), 'finish');
+  assert.equal(effectFor({ type: 'off-path', stroke: 0, rule: 'stay', progress: 0.4 }, on), 'off-path');
+  assert.equal(effectFor({ type: 'progress', stroke: 0, progress: 0.4 }, on), null);
+  assert.equal(effectFor({ type: 'missed' }, on), null);
+  assert.equal(effectFor({ type: 'resumed', stroke: 0 }, on), null);
+});
+
+test('the off-path sound has its own switch, apart from the other effects', () => {
+  const off = { type: 'off-path', stroke: 0, rule: 'start', progress: 0.4 } as const;
+  assert.equal(effectFor(off, { effects: false, offPathSound: true }), 'off-path');
+  assert.equal(effectFor(off, { effects: true, offPathSound: false }), null);
+  assert.equal(effectFor({ type: 'letter-done' }, { effects: false, offPathSound: true }), null);
+});

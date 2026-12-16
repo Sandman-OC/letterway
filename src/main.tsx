@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App, type AppStatus } from './App.tsx';
+import { unlockOnTouch } from './sound/audio.ts';
 import { requestPersistence } from './storage/db.ts';
 import './styles.css';
 
@@ -15,6 +16,8 @@ async function offlineStatus(): Promise<AppStatus['offline']> {
   ]);
   return ready ? 'ready' : 'not-yet';
 }
+
+unlockOnTouch();
 
 const root = createRoot(document.getElementById('root')!);
 const render = (status: AppStatus) =>

@@ -6,7 +6,10 @@ import type { WordDef } from '../letters/words.ts';
 import type { Settings } from '../settings.ts';
 import { saveAttempt } from '../storage/attempts.ts';
 import { SettingsSheet } from './SettingsSheet.tsx';
-import { say, spokenName } from './speech.ts';
+import { Mascot } from '../art/Mascot.tsx';
+import { stickerBitmaps, type StickerSet } from '../art/stickers.ts';
+import { effectFor, playEffect } from '../sound/effects.ts';
+import { sayCharacter } from '../sound/voice.ts';
 import { TraceView } from './traceView.ts';
 import { usePictureBitmaps } from './usePicture.ts';
 import { sayWord } from '../words/audio.ts';
@@ -80,9 +83,10 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   const word = letter.kind === 'word' ? (letter as WordDef) : null;
   const pictureChars = useMemo(() => (word ? [...new Set(word.strokeLetters)] : [char]), [word, char]);
   const picture = usePictureBitmaps(child, pictureChars);
-  const sayIt = () => (word ? void sayWord(word.name) : say(spokenName(letter)));
+  const sayIt = () => void (word ? sayWord(word.name) : sayCharacter(letter, settings));
   const finished = useRef(onFinished);
   finished.current = onFinished;
+  const stickers = useStickers(settings.trail === 'stickers' ? settings.stickers : null);
   // The 5 stars step this tracing uses. It moves on only when the child asks
   // for the next star, so a finished trail stays on screen until then.
   const [step, setStep] = useState(stars.step);
@@ -103,6 +107,8 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
 
   useEffect(() => {
     if (!host.current || !picture) return;
+    // The stickers are drawn once per set; the surface waits for them rather than starting with pictures.
+    if (settings.trail === 'stickers' && !stickers) return;
     const ctx = { owner: child ?? GUEST, char, settings, rule, star: fiveStars ? step + 1 : null };
     let kept = false;
     const v = new TraceView(host.current, {
@@ -111,7 +117,10 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       rule,
       picture: picture.bitmaps.get(pictureChars[0]!)!,
       strokePictures: word?.strokeLetters.map((c) => picture.bitmaps.get(c)!),
+      stickers: stickers ?? undefined,
       onEvent: (e) => {
+        const effect = effectFor(e, settings);
+        if (effect) playEffect(effect);
         if (e.type !== 'letter-done') return;
         const finish = finished.current(char);
         kept = true;
@@ -136,7 +145,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       if (view.current === v) view.current = null;
       if (window.__traceView === v) window.__traceView = undefined;
     };
-  }, [picture, letter, settings, rule.pathWidth, rule.guide, char, round, child, step]);
+  }, [picture, stickers, letter, settings, rule.pathWidth, rule.guide, char, round, child, step]);
 
   const showMe = () => {
     setDemo(true);
@@ -187,9 +196,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       />
       {done && (
         <div className="done" role="status">
-          <span className="done-star" aria-hidden="true">
-            ★
-          </span>
+          <Mascot mood="cheer" className="done-mascot" />
           <p>
             Well done
             {done.star !== null && (done.complete ? '. 5 stars!' : `. Star ${done.star} of ${STAR_COUNT}`)}
@@ -216,4 +223,18 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       {sheet && <SettingsSheet settings={settings} onChange={onSettings} onClose={() => setSheet(false)} />}
     </div>
   );
+}
+
+/** The sticker set's drawings once decoded, or null while they are drawn or when the trail is not stickers. */
+function useStickers(set: StickerSet | null): ImageBitmap[] | null {
+  const [found, setFound] = useState<{ set: StickerSet; bitmaps: ImageBitmap[] } | null>(null);
+  useEffect(() => {
+    if (!set) return;
+    let live = true;
+    void stickerBitmaps(set).then((bitmaps) => live && setFound({ set, bitmaps }));
+    return () => {
+      live = false;
+    };
+  }, [set]);
+  return set && found?.set === set ? found.bitmaps : null;
 }

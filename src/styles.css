@@ -1012,10 +1012,27 @@ button.link {
   margin-right: auto;
 }
 
-.done-star {
-  font-size: 3rem;
-  line-height: 1;
-  color: #f5b301;
+.mascot {
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+}
+
+.mascot svg {
+  width: 100%;
+  height: 100%;
+}
+
+.home-mascot {
+  width: 92px;
+  height: 92px;
+  margin: -12px 0 -12px -8px;
+}
+
+.done-mascot {
+  width: 84px;
+  height: 84px;
+  margin: -24px 0 -8px;
   animation: star-pop var(--star-pop, 600ms) ease-out;
 }
 
@@ -1032,7 +1049,7 @@ button.link {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .done-star {
+  .done-mascot {
     animation: none;
   }
 }
@@ -1413,4 +1430,65 @@ button.link {
 .word-row .ot-status {
   flex-basis: 100%;
   margin: 0;
+}
+
+/* Voice recordings in the OT area */
+
+.recording-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.recording-row {
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.recording-glyph {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  display: flex;
+}
+
+.recording-glyph svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* A fixed width keeps every row's Name and Sound buttons in the same columns. */
+.recording-slot {
+  width: 330px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recording-kind {
+  font-weight: 600;
+  min-width: 3.5em;
+}
+
+.recording-live {
+  animation: recording-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes recording-pulse {
+  to {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recording-live {
+    animation: none;
+  }
 }

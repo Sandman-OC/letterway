@@ -1,6 +1,7 @@
 import { readProgress } from '../play/stars.ts';
 import { attemptPrefix, GUEST, readAttempts, type Attempt } from '../reports/attempt.ts';
 import { DEFAULT_SETTINGS, type Settings } from '../settings.ts';
+import { clipKey, readClipKey, type ClipRecord } from '../sound/clips.ts';
 import { listsFor, readRecordingKey, type WordList } from '../words/model.ts';
 import { readPictureKey, type PictureOwner, type Profile, type Task } from './model.ts';
 
@@ -39,6 +40,8 @@ export interface Backup extends WordsPart {
   pictures: PictureRecord[];
   /** Saved tracings: in a child's file only theirs; in a whole backup, everyone's and no child chosen's. */
   attempts: Attempt[];
+  /** The OT's recordings of characters' names and letters' sounds. Files saved before them have none. */
+  clips: ClipRecord[];
 }
 
 const APP = 'letter-tracing-backup';
@@ -49,8 +52,15 @@ export class BackupError extends Error {}
 const sameOwner = (a: PictureOwner, b: PictureOwner) =>
   a === 'shared' || b === 'shared' ? a === b : a.child === b.child;
 
-export function everythingBackup(profiles: Profile[], pictures: PictureRecord[], attempts: Attempt[], savedAt: Date, words: WordsPart = NO_WORDS): Backup {
-  return { kind: 'everything', savedAt: savedAt.toISOString(), profiles, pictures, attempts, ...words };
+export function everythingBackup(
+  profiles: Profile[],
+  pictures: PictureRecord[],
+  attempts: Attempt[],
+  savedAt: Date,
+  words: WordsPart = NO_WORDS,
+  clips: ClipRecord[] = [],
+): Backup {
+  return { kind: 'everything', savedAt: savedAt.toISOString(), profiles, pictures, attempts, ...words, clips };
 }
 
 /**
@@ -58,9 +68,17 @@ export function everythingBackup(profiles: Profile[], pictures: PictureRecord[],
  * picture of their own, are written as the child's own, so the child sees the
  * same pictures on a family's iPad without replacing that iPad's shared set.
  * The word lists the OT gave the child go with them, with the recordings of
- * their words.
+ * their words. Every recording of a character goes too, so the child hears
+ * the OT's voice there.
  */
-export function childBackup(profile: Profile, pictures: PictureRecord[], attempts: Attempt[], savedAt: Date, words: WordsPart = NO_WORDS): Backup {
+export function childBackup(
+  profile: Profile,
+  pictures: PictureRecord[],
+  attempts: Attempt[],
+  savedAt: Date,
+  words: WordsPart = NO_WORDS,
+  clips: ClipRecord[] = [],
+): Backup {
   const owner: PictureOwner = { child: profile.id };
   const own = pictures.filter((p) => sameOwner(p.owner, owner));
   const ownChars = new Set(own.map((p) => p.char));
@@ -77,6 +95,7 @@ export function childBackup(profile: Profile, pictures: PictureRecord[], attempt
     attempts: attempts.filter((a) => a.owner === profile.id),
     wordLists,
     recordings: words.recordings.filter((r) => used.has(r.word)),
+    clips,
   };
 }
 
@@ -113,6 +132,7 @@ export function encodeBackup(backup: Backup): string {
     attempts: backup.attempts,
     wordLists: backup.wordLists,
     recordings: backup.recordings.map((r) => ({ word: r.word, type: r.type, data: toBase64(r.bytes) })),
+    clips: backup.clips.map((c) => ({ kind: c.kind, char: c.char, type: c.type, data: toBase64(c.bytes) })),
   });
 }
 
@@ -129,7 +149,8 @@ function readSettings(raw: unknown): Settings {
   return {
     pathWidth: pick(s.pathWidth, ['wide', 'medium', 'thin'], DEFAULT_SETTINGS.pathWidth),
     offPath: pick(s.offPath, ['stay', 'last-key', 'start'], DEFAULT_SETTINGS.offPath),
-    trail: pick(s.trail, ['pictures', 'pencil'], DEFAULT_SETTINGS.trail),
+    trail: pick(s.trail, ['pictures', 'stickers', 'pencil'], DEFAULT_SETTINGS.trail),
+    stickers: pick(s.stickers, ['stars', 'hearts', 'flowers', 'sea'], DEFAULT_SETTINGS.stickers),
     form: pick(s.form, ['unjoined', 'joined'], DEFAULT_SETTINGS.form),
     hand: pick(s.hand, ['right', 'left'], DEFAULT_SETTINGS.hand),
     size: pick(s.size, ['big', 'medium', 'small'], DEFAULT_SETTINGS.size),
@@ -137,7 +158,11 @@ function readSettings(raw: unknown): Settings {
     drawOnModel: flag(s.drawOnModel, DEFAULT_SETTINGS.drawOnModel),
     showModel: flag(s.showModel, DEFAULT_SETTINGS.showModel),
     demoSpeed: pick(s.demoSpeed, ['slow', 'normal', 'fast'], DEFAULT_SETTINGS.demoSpeed),
+    handTone: pick(s.handTone, ['light', 'medium', 'tan', 'brown', 'dark'], DEFAULT_SETTINGS.handTone),
     sayNames: flag(s.sayNames, DEFAULT_SETTINGS.sayNames),
+    spoken: pick(s.spoken, ['name', 'sound'], DEFAULT_SETTINGS.spoken),
+    effects: flag(s.effects, DEFAULT_SETTINGS.effects),
+    offPathSound: flag(s.offPathSound, DEFAULT_SETTINGS.offPathSound),
     mode: pick(s.mode, ['normal', 'five-stars'], DEFAULT_SETTINGS.mode),
     locked: flag(s.locked, DEFAULT_SETTINGS.locked),
   };
@@ -185,6 +210,18 @@ function readRecording(raw: unknown): RecordingRecord {
   }
 }
 
+function readClip(raw: unknown): ClipRecord {
+  const damaged = new BackupError('A voice recording in this file is damaged.');
+  if (!isRecord(raw) || typeof raw.char !== 'string' || typeof raw.type !== 'string' || typeof raw.data !== 'string') throw damaged;
+  const read = readClipKey(clipKey(raw.kind as ClipRecord['kind'], raw.char));
+  if (!read || read.kind !== raw.kind) throw damaged;
+  try {
+    return { kind: read.kind, char: read.char, type: raw.type, bytes: fromBase64(raw.data) };
+  } catch {
+    throw damaged;
+  }
+}
+
 function readOwner(raw: unknown, ids: Set<string>): PictureOwner {
   if (raw === 'shared') return 'shared';
   if (isRecord(raw) && typeof raw.child === 'string' && ids.has(raw.child)) return { child: raw.child };
@@ -229,7 +266,8 @@ export function parseBackup(text: string): Backup {
   const recordings = Array.isArray(raw.recordings) ? raw.recordings.map(readRecording) : [];
   const listIds = new Set(wordLists.map((l) => l.id));
   for (const p of profiles) if (p.wordLists) p.wordLists = p.wordLists.filter((id) => listIds.has(id));
-  return { kind, savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '', profiles, pictures, attempts, wordLists, recordings };
+  const clips = Array.isArray(raw.clips) ? raw.clips.map(readClip) : [];
+  return { kind, savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '', profiles, pictures, attempts, wordLists, recordings, clips };
 }
 
 export interface RestorePlan {
@@ -240,6 +278,7 @@ export interface RestorePlan {
   /** The full list of word lists after the restore. */
   wordLists: WordList[];
   recordings: RecordingRecord[];
+  clips: ClipRecord[];
   /** Picture, attempt and recording keys to delete before the file's are written. */
   deleteKeys: string[];
 }
@@ -251,13 +290,15 @@ export interface RestorePlan {
  * file adds that child, or replaces the same child brought back from an
  * earlier file, and leaves everyone else alone. Its word lists are added, or
  * replace the same lists, and its recordings replace the device's recordings
- * of the same words.
+ * of the same words. Its recordings of characters are added only where the
+ * device has none, so restoring a child never replaces the OT's voice already
+ * on the device.
  */
 export function planRestore(backup: Backup, current: Profile[], keys: string[], lists: WordList[] = []): RestorePlan {
   const { pictures, attempts, recordings } = backup;
   if (backup.kind === 'everything') {
-    const deleteKeys = keys.filter((k) => readPictureKey(k) || k.startsWith('attempt:') || readRecordingKey(k) !== null);
-    return { profiles: backup.profiles, pictures, attempts, wordLists: backup.wordLists, recordings, deleteKeys };
+    const deleteKeys = keys.filter((k) => readPictureKey(k) || k.startsWith('attempt:') || readRecordingKey(k) !== null || readClipKey(k) !== null);
+    return { profiles: backup.profiles, pictures, attempts, wordLists: backup.wordLists, recordings, clips: backup.clips, deleteKeys };
   }
   const child = backup.profiles[0]!;
   const at = current.findIndex((p) => p.id === child.id);
@@ -270,5 +311,7 @@ export function planRestore(backup: Backup, current: Profile[], keys: string[], 
   const incoming = new Map(backup.wordLists.map((l) => [l.id, l]));
   const kept = lists.map((l) => incoming.get(l.id) ?? l);
   const added = backup.wordLists.filter((l) => !lists.some((m) => m.id === l.id));
-  return { profiles, pictures, attempts, wordLists: [...kept, ...added], recordings, deleteKeys };
+  const held = new Set(keys);
+  const clips = backup.clips.filter((c) => !held.has(clipKey(c.kind, c.char)));
+  return { profiles, pictures, attempts, wordLists: [...kept, ...added], recordings, clips, deleteKeys };
 }

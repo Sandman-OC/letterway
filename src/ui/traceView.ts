@@ -15,6 +15,8 @@ export interface TraceViewOptions {
   picture: ImageBitmap;
   /** A picture per stroke, overriding `picture`: a word stamps each letter's own. */
   strokePictures?: ImageBitmap[];
+  /** The sticker set's drawings, stamped in turn when the trail is stickers. */
+  stickers?: ImageBitmap[];
   metrics?: Metrics;
   /** Speed check scribble: a pencil line follows the pen anywhere, with no tracing rules. */
   freeDraw?: boolean;
@@ -504,16 +506,27 @@ export class TraceView {
     }
     const size = this.stampSize();
     const spacing = (size * 0.85) / this.scale;
-    const stamp = (p: Point, stroke: number) => {
+    const stickers = this.opts.settings.trail === 'stickers' ? this.opts.stickers : undefined;
+    // `stroke` and `n` pick the sticker, so a redrawn trail gets the same stickers in the same places.
+    const stamp = (p: Point, stroke: number, n: number) => {
       const q = this.toScreen(p);
-      const picture = this.opts.strokePictures?.[stroke] ?? this.opts.picture;
-      ctx.drawImage(picture, q.x - size / 2, q.y - size / 2, size, size);
+      if (stickers && stickers.length > 0) {
+        const k = stroke * 3 + n;
+        ctx.save();
+        ctx.translate(q.x, q.y);
+        // A small tilt either way, as stuck-on stickers sit.
+        ctx.rotate(((k % 5) - 2) * 0.12);
+        ctx.drawImage(stickers[k % stickers.length]!, -size / 2, -size / 2, size, size);
+        ctx.restore();
+        return;
+      }
+      ctx.drawImage(this.opts.strokePictures?.[stroke] ?? this.opts.picture, q.x - size / 2, q.y - size / 2, size, size);
     };
     if (full) {
       for (let i = 0; i < t.strokeIndex && i < t.strokes.length; i++) {
         const s = t.strokes[i]!;
-        if (this.onModel) for (const a of finishedStampArcs(s.length, spacing)) stamp(pointAt(s, a), i);
-        else for (const p of stampsAlong(this.fingerLine(i), spacing)) stamp(p, i);
+        if (this.onModel) finishedStampArcs(s.length, spacing).forEach((a, n) => stamp(pointAt(s, a), i, n));
+        else stampsAlong(this.fingerLine(i), spacing).forEach((p, n) => stamp(p, i, n));
       }
     }
     const s = t.stroke;
@@ -522,11 +535,11 @@ export class TraceView {
     // A stroke only grows between full redraws, so only new stamps are drawn.
     if (this.onModel) {
       const arcs = stampArcs(t.progress, spacing);
-      for (let k = this.stamped; k < arcs.length; k++) stamp(pointAt(s, arcs[k]!), i);
+      for (let k = this.stamped; k < arcs.length; k++) stamp(pointAt(s, arcs[k]!), i, k);
       this.stamped = arcs.length;
     } else {
       const at = stampsAlong(this.fingerLine(i), spacing);
-      for (let k = this.stamped; k < at.length; k++) stamp(at[k]!, i);
+      for (let k = this.stamped; k < at.length; k++) stamp(at[k]!, i, k);
       this.stamped = at.length;
     }
   }
@@ -651,7 +664,7 @@ export class TraceView {
       this.stopDemo();
       return;
     }
-    if (tip) drawDemoHand(ctx, this.toScreen(tip), Math.max(60, this.scale * 0.55), this.opts.settings.hand === 'left');
+    if (tip) drawDemoHand(ctx, this.toScreen(tip), Math.max(60, this.scale * 0.55), this.opts.settings.hand === 'left', this.opts.settings.handTone);
     this.schedule();
   }
 }

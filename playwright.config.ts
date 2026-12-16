@@ -19,13 +19,13 @@ export default defineConfig({
     timezoneId: 'Australia/Sydney',
   },
   projects: [
-    { name: 'ipad-webkit', use: { browserName: 'webkit' }, testIgnore: /recording\.spec\.ts$/ },
-    // Playwright's WebKit on Windows has no MediaRecorder, so recording the
-    // OT's voice runs in Chromium, with its stand-in microphone playing a
-    // test tone into the real MediaRecorder.
+    { name: 'ipad-webkit', use: { browserName: 'webkit' }, testIgnore: /(recording|sound)\.spec\.ts$/ },
+    // Playwright's WebKit on Windows has no MediaRecorder or Web Audio, so
+    // recording the OT's voice and the sound journeys run in Chromium, with
+    // its stand-in microphone playing a test tone into the real MediaRecorder.
     {
       name: 'ipad-chromium-recording',
-      testMatch: /recording\.spec\.ts$/,
+      testMatch: /(recording|sound)\.spec\.ts$/,
       use: {
         browserName: 'chromium',
         permissions: ['microphone'],
