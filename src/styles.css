@@ -1559,3 +1559,47 @@ button.link {
   padding: 24px;
   color: var(--muted);
 }
+
+/* Install guide for families */
+
+.install-guide h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.install-guide p {
+  margin: 0;
+}
+
+.guide-address {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 1.6rem;
+  font-weight: 600;
+  padding: 12px 16px;
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+  align-self: flex-start;
+}
+
+.guide-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 1.4;
+}
+
+@media print {
+  .install-guide,
+  .install-guide .ot-body {
+    height: auto;
+    overflow: visible;
+    color: #000;
+    padding: 0;
+  }
+
+  .install-guide .ot-panel {
+    break-inside: avoid;
+  }
+}

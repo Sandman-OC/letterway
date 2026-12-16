@@ -1,3 +1,4 @@
+import { APP_NAME } from '../app.ts';
 import { LineCapStyle, LineJoinStyle, PDFDocument, setLineJoin, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import type { Point } from '../engine/geometry.ts';
 import { starColours, starPoints } from '../ui/star.ts';
@@ -100,8 +101,8 @@ function draw(page: PDFPage, item: SheetItem, fonts: { regular: PDFFont; bold: P
 export async function worksheetPdf(sheet: Worksheet, pictures: Map<string, Uint8Array>, title: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(title);
-  doc.setCreator('Letter tracing');
-  doc.setProducer('Letter tracing');
+  doc.setCreator(APP_NAME);
+  doc.setProducer(APP_NAME);
   const fonts = { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
   const images = new Map<string, PDFImage>();
   for (const [char, png] of pictures) images.set(char, await doc.embedPng(png));

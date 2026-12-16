@@ -17,7 +17,11 @@ function offlineServiceWorker(): Plugin {
     generateBundle(_options, bundle) {
       const publicDir = join(import.meta.dirname, 'public');
       const files = new Map<string, string | Uint8Array>();
-      for (const name of readdirSync(publicDir)) files.set(name, readFileSync(join(publicDir, name)));
+      // The host reads files named with a leading underscore (_headers) and
+      // never serves them, so storing them would fail the whole install.
+      for (const name of readdirSync(publicDir)) {
+        if (!name.startsWith('_')) files.set(name, readFileSync(join(publicDir, name)));
+      }
       for (const [name, item] of Object.entries(bundle)) {
         files.set(name, item.type === 'chunk' ? item.code : item.source);
       }

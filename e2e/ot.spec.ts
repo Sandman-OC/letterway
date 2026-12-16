@@ -151,10 +151,10 @@ test("a child's file moves them, with their task, settings and pictures, to anot
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: "Save this child's file" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^letter-tracing-ivy-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^owl-trails-ivy-\d{4}-\d{2}-\d{2}\.json$/);
   const saved = join(info.outputDir, file.suggestedFilename());
   await file.saveAs(saved);
-  await expect(page.getByRole('status')).toContainText('Saved letter-tracing-ivy-');
+  await expect(page.getByRole('status')).toContainText('Saved owl-trails-ivy-');
 
   const family = await newDevice(browser);
   await openOtArea(family, '1357');
@@ -162,7 +162,7 @@ test("a child's file moves them, with their task, settings and pictures, to anot
   await family.getByRole('button', { name: 'Back' }).click();
   await family.getByRole('button', { name: 'Backup and sharing' }).click();
   await family.getByTestId('open-backup').setInputFiles(PICTURES.boat);
-  await expect(family.getByRole('alert')).toHaveText('This file is not a letter tracing backup.');
+  await expect(family.getByRole('alert')).toHaveText('This file is not a backup from Owl Trails.');
   await family.getByTestId('open-backup').setInputFiles(saved);
   await expect(family.getByRole('group', { name: 'Restore this child' })).toContainText("This is Ivy's file, with 2 pictures");
   await evidence(family, 'restore-child-confirm');
@@ -199,7 +199,7 @@ test('a whole backup brings every child and picture back after the storage is cl
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save everything to a file' }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^letter-tracing-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^owl-trails-backup-\d{4}-\d{2}-\d{2}\.json$/);
   const saved = join(info.outputDir, file.suggestedFilename());
   await file.saveAs(saved);
 

@@ -1,6 +1,6 @@
 {
-  "name": "Letter tracing (preview)",
-  "short_name": "Tracing",
+  "name": "Owl Trails",
+  "short_name": "Owl Trails",
   "description": "Trace Victorian Modern Cursive letters with a finger or Apple Pencil.",
   "start_url": "/",
   "scope": "/",

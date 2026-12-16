@@ -1,3 +1,4 @@
+import { APP_NAME } from '../app.ts';
 import { readProgress } from '../play/stars.ts';
 import { attemptPrefix, GUEST, readAttempts, type Attempt } from '../reports/attempt.ts';
 import { DEFAULT_SETTINGS, GAME_TIMES, type GameTime, type Settings } from '../settings.ts';
@@ -44,6 +45,7 @@ export interface Backup extends WordsPart {
   clips: ClipRecord[];
 }
 
+// Files saved before the app had its name carry this, so it stays.
 const APP = 'letter-tracing-backup';
 const VERSION = 1;
 
@@ -99,11 +101,13 @@ export function childBackup(
   };
 }
 
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 export function backupFileName(backup: Backup): string {
   const day = backup.savedAt.slice(0, 10);
-  if (backup.kind === 'everything') return `letter-tracing-backup-${day}.json`;
-  const name = (backup.profiles[0]?.name ?? 'child').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  return `letter-tracing-${name || 'child'}-${day}.json`;
+  const app = slug(APP_NAME);
+  if (backup.kind === 'everything') return `${app}-backup-${day}.json`;
+  return `${app}-${slug(backup.profiles[0]?.name ?? 'child') || 'child'}-${day}.json`;
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -236,9 +240,9 @@ export function parseBackup(text: string): Backup {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new BackupError('This file is not a letter tracing backup.');
+    throw new BackupError(`This file is not a backup from ${APP_NAME}.`);
   }
-  if (!isRecord(raw) || raw.app !== APP) throw new BackupError('This file is not a letter tracing backup.');
+  if (!isRecord(raw) || raw.app !== APP) throw new BackupError(`This file is not a backup from ${APP_NAME}.`);
   if (typeof raw.version !== 'number' || raw.version > VERSION) {
     throw new BackupError('This backup was saved by a newer version of the app. Update the app, then try again.');
   }

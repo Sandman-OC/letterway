@@ -13,6 +13,7 @@ import { SettingsSheet } from './ui/SettingsSheet.tsx';
 import { usePictureUrl } from './ui/usePicture.ts';
 import { LetterGlyph } from './ui/LetterGlyph.tsx';
 import { CheckScreen } from './ui/CheckScreen.tsx';
+import { InstallGuide } from './ui/InstallGuide.tsx';
 import { wordId } from './letters/words.ts';
 import { loadWordLists, saveWordLists } from './storage/words.ts';
 import { listsFor, type WordList } from './words/model.ts';
@@ -45,7 +46,8 @@ type Screen =
   | { name: 'trace'; char: string; list: string[]; back: Screen }
   | { name: 'speed' }
   | { name: 'ot' }
-  | { name: 'check' };
+  | { name: 'check' }
+  | { name: 'install' };
 
 export interface AppStatus {
   storage: 'kept' | 'may-be-cleared' | 'unknown';
@@ -144,6 +146,9 @@ export function App({ status }: { status: AppStatus }) {
   }
   if (screen.name === 'check') {
     return <CheckScreen initial={settings} onBack={home} />;
+  }
+  if (screen.name === 'install') {
+    return <InstallGuide onBack={home} />;
   }
   if (screen.name === 'speed') {
     return <SpeedCheck settings={settings} onBack={home} />;
@@ -291,6 +296,9 @@ export function App({ status }: { status: AppStatus }) {
         </button>
         <button type="button" onClick={() => setScreen({ name: 'check' })}>
           Check the letters
+        </button>
+        <button type="button" onClick={() => setScreen({ name: 'install' })}>
+          Install guide
         </button>
       </div>
       <p className="status" data-testid="status">
