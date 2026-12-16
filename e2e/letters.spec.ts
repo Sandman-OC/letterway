@@ -83,9 +83,20 @@ test('the OT plays a character beside its facts, ticks it, and the tick stays', 
 
   // Joined a is a different drawing, so it has its own tick.
   await page.getByText('Joined', { exact: true }).click();
-  await expect(page.getByTestId('check-count')).toHaveText('0 of 62 ticked');
+  // Joined adds the 13 kinds of join between letters.
+  await expect(page.getByTestId('check-count')).toHaveText('0 of 75 ticked');
   await expect(page.getByRole('article', { name: 'Check a', exact: true })).toContainText('Up to 1 o\'clock, then back over the top');
   await evidence(page, 'check-joined');
+  await page.getByText('Joins', { exact: true }).click();
+  await expect(page.getByRole('article', { name: /^Check . into .$/ })).toHaveCount(13);
+  const oa = page.getByRole('article', { name: 'Check o into a' });
+  await expect(oa).toContainText('Along the body top to 1 o\'clock');
+  await oa.getByText('Not checked yet').click();
+  await expect(page.getByTestId('check-count')).toHaveText('1 of 75 ticked');
+  await evidence(page, 'check-joins');
+  await oa.getByRole('button', { name: 'Play o into a' }).click();
+  await page.waitForTimeout(2000);
+  await evidence(page, 'check-joins-playing');
 
   await page.getByText('Joined', { exact: true }).click();
   await page.getByText('Unjoined', { exact: true }).click();
@@ -105,4 +116,11 @@ test('the check sheet prints every character with its facts', async ({ page }) =
   await expect(sheet.locator('.sheet-item')).toHaveCount(62);
   await expect(page.getByRole('button', { name: 'Print check sheet' })).toBeHidden();
   await evidence(page, 'check-sheet-print');
+  // The joined form's sheet adds a box for each kind of join.
+  await page.emulateMedia({ media: 'screen' });
+  await page.getByText('Joined', { exact: true }).click();
+  await page.emulateMedia({ media: 'print' });
+  await expect(sheet.locator('.sheet-item')).toHaveCount(75);
+  await expect(sheet).toContainText('w into i');
+  await evidence(page, 'check-sheet-joined');
 });

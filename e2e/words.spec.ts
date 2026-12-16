@@ -3,7 +3,7 @@
 // words-recording.spec.ts.
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { addChild, evidence, openOtArea, recordSpeech, spoken, traceLetter } from './helpers.ts';
+import { addChild, chooseSetting, drag, evidence, openOtArea, recordSpeech, spoken, strokePath, traceLetter } from './helpers.ts';
 
 const WORD_FILE = join(import.meta.dirname, 'fixtures', 'words.csv');
 
@@ -91,4 +91,31 @@ test('with no child chosen, Words offers every list and opens the one picked', a
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(listButtons).toHaveCount(2);
+});
+
+test('in the joined form a word is traced with its joins, without lifting between joined letters', async ({ page }) => {
+  await page.goto('/');
+  await openOtArea(page);
+  await page.getByRole('button', { name: 'Word lists' }).click();
+  await page.getByLabel('List name').fill('Joining');
+  await page.getByLabel('Words', { exact: true }).fill('bowl with');
+  await page.getByRole('button', { name: 'Make list of 2 words' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await chooseSetting(page, 'Trail', 'Pencil line');
+  await chooseSetting(page, 'Letter form', 'Joined');
+
+  await page.getByRole('navigation', { name: 'Activities' }).getByRole('button', { name: 'Words' }).click();
+  await page.getByRole('button', { name: 'Trace bowl' }).waitFor();
+  await evidence(page, 'joined-picker');
+  await page.getByRole('button', { name: 'Trace bowl' }).click();
+  await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'stopped', { timeout: 20_000 });
+  await evidence(page, 'joined-bowl');
+  // b, o, w and l are joined at the body top: one touch from b's start dot to l's end dot.
+  const run = [];
+  for (const i of [0, 1, 2, 3]) run.push(...(await strokePath(page, i)));
+  await drag(page, run);
+  await expect(page.getByRole('status')).toContainText('Well done');
+  await evidence(page, 'joined-bowl-done');
 });
