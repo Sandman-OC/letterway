@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { findLetter } from '../letters/victorian.ts';
+import { findCharacter } from '../letters/shapes.ts';
+import { STAR_COUNT, tracingRule, type Finish, type StarRecord } from '../play/stars.ts';
 import type { Settings } from '../settings.ts';
+import { SettingsSheet } from './SettingsSheet.tsx';
+import { say, spokenName } from './speech.ts';
 import { TraceView } from './traceView.ts';
 import { usePictureBitmap } from './usePicture.ts';
 
@@ -16,78 +19,158 @@ interface Props {
   settings: Settings;
   /** The child tracing, whose pictures are used; null for no child chosen. */
   child: string | null;
+  /** The child's stars for this character. */
+  stars: StarRecord;
   onBack: () => void;
-  onFinished?: (char: string) => void;
+  /** Opens the next character of the list this one was picked from; null when there is none. */
+  onNext: (() => void) | null;
+  /** Records a finished tracing and says what it earned. */
+  onFinished: (char: string) => Finish;
+  onSettings: (s: Settings) => void;
 }
 
-export function TraceScreen({ char, settings, child, onBack, onFinished }: Props) {
-  const letter = findLetter(char, settings)!;
+export function Stars({ earned, label }: { earned: number; label: string }) {
+  return (
+    <span className="stars" role="img" aria-label={label}>
+      {Array.from({ length: STAR_COUNT }, (_, i) => (
+        <span key={i} className={i < earned ? 'star star-on' : 'star'} aria-hidden="true">
+          ★
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFinished, onSettings }: Props) {
+  const letter = findCharacter(char, settings)!;
+  const fiveStars = settings.mode === 'five-stars';
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<TraceView | null>(null);
   const picture = usePictureBitmap(child, char);
   const finished = useRef(onFinished);
   finished.current = onFinished;
-  const [done, setDone] = useState(false);
+  // The 5 stars step this tracing uses. It moves on only when the child asks
+  // for the next star, so a finished trail stays on screen until then.
+  const [step, setStep] = useState(stars.step);
+  const latestStep = useRef(stars.step);
+  latestStep.current = stars.step;
   const [round, setRound] = useState(0);
+  const [done, setDone] = useState<Finish | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  // The demo plays when a character opens, and at the start of a 5 stars run.
+  const autoDemo = useRef(!fiveStars || stars.step === 0);
+  const rule = tracingRule(settings, fiveStars ? step : null);
+
+  // Said once as the character opens; the name button says it again.
+  useEffect(() => {
+    if (settings.sayNames) say(spokenName(letter));
+  }, [char]);
 
   useEffect(() => {
     if (!host.current || !picture) return;
-    if (view.current) {
-      view.current.setPicture(picture.bitmap);
-      return;
-    }
-    view.current = new TraceView(host.current, {
+    const v = new TraceView(host.current, {
       letter,
       settings,
+      rule,
       picture: picture.bitmap,
       onEvent: (e) => {
-        if (e.type === 'letter-done') {
-          setDone(true);
-          finished.current?.(char);
-        }
+        if (e.type === 'letter-done') setDone(finished.current(char));
       },
     });
-    window.__traceView = view.current;
-  }, [picture, letter, settings, char]);
+    view.current = v;
+    window.__traceView = v;
+    if (autoDemo.current) {
+      autoDemo.current = false;
+      setDemo(true);
+      v.playDemo(() => setDemo(false));
+    }
+    return () => {
+      // A surface replaced mid-demo (a setting changed, or React's development
+      // remount) plays the demo again on the new one.
+      if (v.demoPlaying) autoDemo.current = true;
+      v.destroy();
+      if (view.current === v) view.current = null;
+      if (window.__traceView === v) window.__traceView = undefined;
+    };
+  }, [picture, letter, settings, rule.pathWidth, rule.guide, char, round]);
 
-  useEffect(
-    () => () => {
-      view.current?.destroy();
-      view.current = null;
-      window.__traceView = undefined;
-    },
-    [],
-  );
-
+  const showMe = () => {
+    setDemo(true);
+    view.current?.playDemo(() => setDemo(false));
+  };
   const again = () => {
-    setDone(false);
+    setDone(null);
+    setStep(latestStep.current);
     setRound((r) => r + 1);
-    view.current?.restart();
+    if (fiveStars && latestStep.current === 0) autoDemo.current = true;
   };
 
+  const earned = done?.star ?? step;
   return (
     <div className="trace-screen">
       <header className="bar">
         <button type="button" onClick={onBack}>
           Back
         </button>
-        <span className="bar-title">{letter.name}</span>
+        <button type="button" className="name-button" onClick={() => say(spokenName(letter))} aria-label={`Say ${letter.name}`}>
+          <span aria-hidden="true">🔊</span> {letter.name}
+        </button>
+        {fiveStars && <Stars earned={earned} label={`${earned} of ${STAR_COUNT} stars`} />}
+        <span className="bar-gap" />
+        <button type="button" onClick={showMe} disabled={demo}>
+          Show me
+        </button>
         <button type="button" onClick={again}>
           Again
         </button>
+        {onNext && (
+          <button type="button" onClick={onNext}>
+            Next
+          </button>
+        )}
+        <button type="button" className="gear" aria-label="Settings" onClick={() => setSheet(true)}>
+          ⚙
+        </button>
       </header>
-      <div className="trace-host" ref={host} data-testid="trace-host" data-round={round} data-picture={picture?.source} />
+      <div
+        className="trace-host"
+        ref={host}
+        data-testid="trace-host"
+        data-round={round}
+        data-step={fiveStars ? step + 1 : undefined}
+        data-demo={demo ? 'playing' : 'stopped'}
+        data-picture={picture?.source}
+      />
       {done && (
         <div className="done" role="status">
-          <p>Well done</p>
-          <button type="button" onClick={again}>
-            Trace it again
-          </button>
+          <span className="done-star" aria-hidden="true">
+            ★
+          </span>
+          <p>
+            Well done
+            {done.star !== null && (done.complete ? '. 5 stars!' : `. Star ${done.star} of ${STAR_COUNT}`)}
+          </p>
+          {done.star !== null && !done.complete ? (
+            <button type="button" className="primary" onClick={again}>
+              Next star
+            </button>
+          ) : (
+            <button type="button" onClick={again}>
+              Trace it again
+            </button>
+          )}
+          {onNext && (
+            <button type="button" className="primary" onClick={onNext}>
+              Next
+            </button>
+          )}
           <button type="button" onClick={onBack}>
-            Choose another letter
+            Choose another
           </button>
         </div>
       )}
+      {sheet && <SettingsSheet settings={settings} onChange={onSettings} onClose={() => setSheet(false)} />}
     </div>
   );
 }

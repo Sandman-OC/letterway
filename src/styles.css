@@ -886,3 +886,199 @@ button.link {
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* Child tracing flow: home activities, pickers, stars, settings sheet */
+
+.activities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 24px;
+  justify-items: center;
+  padding: 12px 0;
+}
+
+.activity {
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  border: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  color: #fff;
+  box-shadow: 0 8px 0 rgb(0 0 0 / 14%);
+}
+
+.activity:active {
+  transform: translateY(4px);
+  box-shadow: 0 4px 0 rgb(0 0 0 / 14%);
+}
+
+.activity-shapes {
+  background: #f08a24;
+}
+
+.activity-lower {
+  background: #2fa84f;
+}
+
+.activity-capital {
+  background: #3d7be0;
+}
+
+.activity-numeral {
+  background: #9b59c9;
+}
+
+.activity-face {
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.activity-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.grown-ups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.grown-ups button {
+  min-height: 40px;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.gear {
+  min-width: 48px;
+  justify-content: center;
+  font-size: 1.5rem;
+  padding: 0 10px;
+}
+
+.home-head .gear {
+  min-height: 40px;
+}
+
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.letter-tile .stars {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  font-size: 1.05rem;
+}
+
+.star {
+  color: #d9d6e6;
+}
+
+.star-on {
+  color: #f5b301;
+}
+
+.traced {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  color: #f5b301;
+  font-weight: 700;
+}
+
+.name-button {
+  font-size: 1.4rem;
+  font-weight: 600;
+  border-color: transparent;
+}
+
+.bar-gap {
+  margin-right: auto;
+}
+
+.done-star {
+  font-size: 3rem;
+  line-height: 1;
+  color: #f5b301;
+  animation: star-pop var(--star-pop, 600ms) ease-out;
+}
+
+@keyframes star-pop {
+  0% {
+    transform: scale(0.2) rotate(-90deg);
+  }
+  70% {
+    transform: scale(1.3) rotate(10deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .done-star {
+    animation: none;
+  }
+}
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(43 39 69 / 35%);
+  display: flex;
+  justify-content: flex-end;
+  z-index: 10;
+}
+
+.sheet {
+  width: min(560px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  background: var(--paper);
+  padding: max(16px, env(safe-area-inset-top)) 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: -8px 0 24px rgb(0 0 0 / 15%);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet-head h2 {
+  margin: 0;
+}
+
+.sheet .choice-group legend {
+  float: none;
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.done {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100% - 32px);
+}
+
+.done button,
+.done p {
+  white-space: nowrap;
+}
+
+.home .grown-ups + .status {
+  margin-top: 0;
+}

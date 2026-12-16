@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import type { Settings } from '../settings.ts';
 import { clearChildPictures } from '../storage/pictures.ts';
+import { SettingsPanel } from '../ui/SettingsPanel.tsx';
 import { BackupPage } from './Backup.tsx';
 import { ChildPage } from './ChildPage.tsx';
 import { describeTask, newProfile, type PictureOwner, type Profile } from './model.ts';
@@ -19,13 +21,16 @@ type Page =
 interface Props {
   profiles: Profile[];
   active: string | null;
+  /** Tracing settings with no child chosen. */
+  guestSettings: Settings;
+  onGuestSettings: (s: Settings) => void;
   onProfiles: (profiles: Profile[]) => void;
   onActive: (id: string | null) => void;
   onClose: () => void;
 }
 
 /** Everything the OT sets up, behind the PIN. The child sees only the result. */
-export function OtArea({ profiles, active, onProfiles, onActive, onClose }: Props) {
+export function OtArea({ profiles, active, guestSettings, onGuestSettings, onProfiles, onActive, onClose }: Props) {
   const [page, setPage] = useState<Page>({ name: 'locked' });
   const [adding, setAdding] = useState('');
 
@@ -133,6 +138,10 @@ export function OtArea({ profiles, active, onProfiles, onActive, onClose }: Prop
               Add child
             </button>
           </form>
+        </section>
+        <section className="ot-panel">
+          <h2>Tracing with no child chosen</h2>
+          <SettingsPanel settings={guestSettings} onChange={onGuestSettings} showLock />
         </section>
         <section className="ot-panel">
           <h2>Pictures, worksheets and files</h2>

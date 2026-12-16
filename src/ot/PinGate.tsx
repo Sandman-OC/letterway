@@ -3,7 +3,7 @@ import { loadPin, savePin } from '../storage/profiles.ts';
 
 const LENGTH = 4;
 
-function PinPad({ label, onDone, error }: { label: string; onDone: (pin: string) => void; error?: string }) {
+export function PinPad({ label, onDone, error }: { label: string; onDone: (pin: string) => void; error?: string }) {
   const [digits, setDigits] = useState('');
   const press = (d: string) => {
     const next = (digits + d).slice(0, LENGTH);

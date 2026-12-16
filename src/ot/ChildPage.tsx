@@ -104,7 +104,7 @@ export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, o
         <TaskEditor key={profile.id} profile={profile} onChange={onChange} />
         <section className="ot-panel">
           <h2>Tracing settings</h2>
-          <SettingsPanel settings={profile.settings} onChange={(settings) => onChange({ ...profile, settings })} />
+          <SettingsPanel settings={profile.settings} onChange={(settings) => onChange({ ...profile, settings })} showLock />
         </section>
         <section className="ot-panel">
           <h2>Pictures, worksheets and file</h2>

@@ -1,6 +1,6 @@
 import type { OffPathRule, PathWidth } from '../engine/tracer.ts';
 import type { Hand, LetterForm } from '../letters/victorian.ts';
-import type { Settings, TrailKind } from '../settings.ts';
+import type { DemoSpeed, LetterSize, PlayMode, Settings, TrailKind } from '../settings.ts';
 
 interface Choice<T extends string> {
   value: T;
@@ -34,6 +34,34 @@ const HANDS: Choice<Hand>[] = [
   { value: 'left', label: 'Left-handed' },
 ];
 
+const MODES: Choice<PlayMode>[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'five-stars', label: '5 stars' },
+];
+
+const SIZES: Choice<LetterSize>[] = [
+  { value: 'big', label: 'Big' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'small', label: 'Small' },
+];
+
+const SPEEDS: Choice<DemoSpeed>[] = [
+  { value: 'slow', label: 'Slow' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'fast', label: 'Fast' },
+];
+
+type Switch = 'on' | 'off';
+const ON_OFF: Choice<Switch>[] = [
+  { value: 'on', label: 'On' },
+  { value: 'off', label: 'Off' },
+];
+
+const LOCK: Choice<Switch>[] = [
+  { value: 'off', label: 'Anyone can open it' },
+  { value: 'on', label: 'Locked with the OT PIN' },
+];
+
 function Group<T extends string>(props: {
   name: string;
   legend: string;
@@ -60,14 +88,37 @@ function Group<T extends string>(props: {
   );
 }
 
-export function SettingsPanel({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
+interface PanelProps {
+  settings: Settings;
+  onChange: (s: Settings) => void;
+  /** The lock is set in the OT area only, where the PIN is known. */
+  showLock?: boolean;
+}
+
+export function SettingsPanel({ settings, onChange, showLock = false }: PanelProps) {
+  const set = <K extends keyof Settings>(key: K) => (value: Settings[K]) => onChange({ ...settings, [key]: value });
+  const toggle = (key: 'easyKeys' | 'drawOnModel' | 'showModel' | 'sayNames' | 'locked') => ({
+    value: (settings[key] ? 'on' : 'off') as Switch,
+    onChange: (v: Switch) => onChange({ ...settings, [key]: v === 'on' }),
+  });
   return (
     <section className="settings" aria-label="Tracing settings">
-      <Group name="pathWidth" legend="Path width" choices={WIDTHS} value={settings.pathWidth} onChange={(pathWidth) => onChange({ ...settings, pathWidth })} />
-      <Group name="offPath" legend="Going off the path" choices={OFF_PATH} value={settings.offPath} onChange={(offPath) => onChange({ ...settings, offPath })} />
-      <Group name="trail" legend="Trail" choices={TRAILS} value={settings.trail} onChange={(trail) => onChange({ ...settings, trail })} />
-      <Group name="form" legend="Letter form" choices={FORMS} value={settings.form} onChange={(form) => onChange({ ...settings, form })} />
-      <Group name="hand" legend="Formations" choices={HANDS} value={settings.hand} onChange={(hand) => onChange({ ...settings, hand })} />
+      <Group name="mode" legend="Mode" choices={MODES} value={settings.mode} onChange={set('mode')} />
+      <Group name="size" legend="Letter size" choices={SIZES} value={settings.size} onChange={set('size')} />
+      <Group name="pathWidth" legend="Path width" choices={WIDTHS} value={settings.pathWidth} onChange={set('pathWidth')} />
+      <Group name="offPath" legend="Going off the path" choices={OFF_PATH} value={settings.offPath} onChange={set('offPath')} />
+      <Group name="trail" legend="Trail" choices={TRAILS} value={settings.trail} onChange={set('trail')} />
+      <Group name="easyKeys" legend="Easier key points" choices={ON_OFF} {...toggle('easyKeys')} />
+      <Group name="drawOnModel" legend="Draw only on the model" choices={ON_OFF} {...toggle('drawOnModel')} />
+      <Group name="showModel" legend="Show the model" choices={ON_OFF} {...toggle('showModel')} />
+      <Group name="demoSpeed" legend="Demo speed" choices={SPEEDS} value={settings.demoSpeed} onChange={set('demoSpeed')} />
+      <Group name="sayNames" legend="Say letter names" choices={ON_OFF} {...toggle('sayNames')} />
+      <Group name="form" legend="Letter form" choices={FORMS} value={settings.form} onChange={set('form')} />
+      <Group name="hand" legend="Formations" choices={HANDS} value={settings.hand} onChange={set('hand')} />
+      {showLock && <Group name="locked" legend="Settings panel" choices={LOCK} {...toggle('locked')} />}
+      {settings.mode === 'five-stars' && (
+        <p className="hint">5 stars: five tracings in a row, each harder: wide path, medium, thin, start dots only, then the model hidden. Path width and Show the model apply in Normal mode.</p>
+      )}
     </section>
   );
 }

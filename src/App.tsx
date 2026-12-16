@@ -1,24 +1,44 @@
 import { useEffect, useState } from 'react';
-import { findLetter, VICTORIAN_LETTERS, type CharacterKind, type LetterVariant } from './letters/victorian.ts';
+import { findCharacter, SHAPES } from './letters/shapes.ts';
+import { VICTORIAN_LETTERS, type LetterVariant } from './letters/victorian.ts';
 import { letterDone, recordFinish, taskDone, type Profile, type Task } from './ot/model.ts';
 import { OtArea } from './ot/OtArea.tsx';
+import { loadGuestProgress, recordTracing, saveGuestProgress, starsFor, type Finish, type Progress } from './play/stars.ts';
 import { loadSettings, saveSettings, type Settings } from './settings.ts';
 import { moveFirstBuildPictures } from './storage/pictures.ts';
 import { loadActiveChild, loadProfiles, saveActiveChild, saveProfiles } from './storage/profiles.ts';
-import { TraceScreen } from './ui/TraceScreen.tsx';
+import { Stars, TraceScreen } from './ui/TraceScreen.tsx';
 import { SpeedCheck } from './ui/SpeedCheck.tsx';
-import { SettingsPanel } from './ui/SettingsPanel.tsx';
+import { SettingsSheet } from './ui/SettingsSheet.tsx';
 import { usePictureUrl } from './ui/usePicture.ts';
 import { LetterGlyph } from './ui/LetterGlyph.tsx';
 import { CheckScreen } from './ui/CheckScreen.tsx';
 
-type Screen = { name: 'home' } | { name: 'trace'; char: string } | { name: 'speed' } | { name: 'ot' } | { name: 'check' };
+type ActivityId = 'shapes' | 'lower' | 'capital' | 'numeral';
 
-const GROUPS: { kind: CharacterKind; title: string }[] = [
-  { kind: 'lower', title: 'Lower case' },
-  { kind: 'capital', title: 'Capitals' },
-  { kind: 'numeral', title: 'Numerals' },
+interface Activity {
+  id: ActivityId;
+  title: string;
+  /** What the home screen's circle shows. */
+  face: string;
+  chars: string[];
+}
+
+const ACTIVITIES: Activity[] = [
+  { id: 'shapes', title: 'Shapes', face: '○△', chars: SHAPES.map((s) => s.char) },
+  { id: 'lower', title: 'Lower case', face: 'abc', chars: VICTORIAN_LETTERS.filter((l) => l.kind === 'lower').map((l) => l.char) },
+  { id: 'capital', title: 'Capitals', face: 'ABC', chars: VICTORIAN_LETTERS.filter((l) => l.kind === 'capital').map((l) => l.char) },
+  { id: 'numeral', title: 'Numerals', face: '123', chars: VICTORIAN_LETTERS.filter((l) => l.kind === 'numeral').map((l) => l.char) },
 ];
+
+type Screen =
+  | { name: 'home' }
+  | { name: 'picker'; activity: ActivityId }
+  /** `list` is the row the character was picked from, for Next; `back` is where Back goes. */
+  | { name: 'trace'; char: string; list: string[]; back: Screen }
+  | { name: 'speed' }
+  | { name: 'ot' }
+  | { name: 'check' };
 
 export interface AppStatus {
   storage: 'kept' | 'may-be-cleared' | 'unknown';
@@ -28,10 +48,13 @@ export interface AppStatus {
 export function App({ status }: { status: AppStatus }) {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
   const [guestSettings, setGuestSettings] = useState<Settings>(loadSettings);
+  const [guestProgress, setGuestProgress] = useState<Progress>(loadGuestProgress);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(loadActiveChild);
+  const [sheet, setSheet] = useState(false);
 
   useEffect(() => saveSettings(guestSettings), [guestSettings]);
+  useEffect(() => saveGuestProgress(guestProgress), [guestProgress]);
   useEffect(() => {
     void moveFirstBuildPictures()
       .catch(() => undefined)
@@ -41,6 +64,7 @@ export function App({ status }: { status: AppStatus }) {
 
   const child = profiles?.find((p) => p.id === activeId) ?? null;
   const settings = child?.settings ?? guestSettings;
+  const progress = child ? (child.progress ?? {}) : guestProgress;
 
   const changeProfiles = (next: Profile[]) => {
     setProfiles(next);
@@ -51,78 +75,143 @@ export function App({ status }: { status: AppStatus }) {
     setActiveId(id);
     saveActiveChild(id);
   };
+  const changeSettings = (s: Settings) => (child ? changeChild({ ...child, settings: s }) : setGuestSettings(s));
   const home = () => setScreen({ name: 'home' });
 
   if (profiles === null) return null;
 
   if (screen.name === 'ot') {
-    return <OtArea profiles={profiles} active={child?.id ?? null} onProfiles={changeProfiles} onActive={changeActive} onClose={home} />;
+    return (
+      <OtArea
+        profiles={profiles}
+        active={child?.id ?? null}
+        guestSettings={guestSettings}
+        onGuestSettings={setGuestSettings}
+        onProfiles={changeProfiles}
+        onActive={changeActive}
+        onClose={home}
+      />
+    );
   }
   if (screen.name === 'trace') {
+    const { char, list, back } = screen;
+    const at = list.indexOf(char);
+    const next = list.length > 1 ? list[(at + 1) % list.length]! : null;
     return (
       <TraceScreen
-        char={screen.char}
+        key={char}
+        char={char}
         settings={settings}
         child={child?.id ?? null}
-        onBack={home}
-        onFinished={(c) => {
-          if (child?.task) changeChild({ ...child, task: recordFinish(child.task, c) });
+        stars={starsFor(progress, char)}
+        onBack={() => setScreen(back)}
+        onNext={next ? () => setScreen({ ...screen, char: next }) : null}
+        onSettings={changeSettings}
+        onFinished={(c): Finish => {
+          const finish = recordTracing(progress, c, settings.mode);
+          if (child) {
+            const task = child.task && finish.complete ? recordFinish(child.task, c) : child.task;
+            changeChild({ ...child, task, progress: finish.progress });
+          } else {
+            setGuestProgress(finish.progress);
+          }
+          return finish;
         }}
       />
     );
   }
   if (screen.name === 'check') {
-    return <CheckScreen initial={settings} onBack={() => setScreen({ name: 'home' })} />;
+    return <CheckScreen initial={settings} onBack={home} />;
   }
   if (screen.name === 'speed') {
     return <SpeedCheck settings={settings} onBack={home} />;
   }
 
+  const gear = (
+    <button type="button" className="gear" aria-label="Settings" onClick={() => setSheet(true)}>
+      ⚙
+    </button>
+  );
+  const settingsSheet = sheet && <SettingsSheet settings={settings} onChange={changeSettings} onClose={() => setSheet(false)} />;
+  const tiles = (chars: string[], task: Task | null) => (
+    <div className="letter-tiles">
+      {chars.map((c) => {
+        const def = findCharacter(c)!;
+        return (
+          <LetterTile
+            key={c}
+            char={c}
+            name={def.name}
+            variant={settings}
+            child={child?.id ?? null}
+            task={task}
+            stars={settings.mode === 'five-stars' ? starsFor(progress, c).best : null}
+            traced={starsFor(progress, c).traced}
+            onOpen={() => setScreen({ name: 'trace', char: c, list: chars, back: screen })}
+          />
+        );
+      })}
+    </div>
+  );
+
+  if (screen.name === 'picker') {
+    const activity = ACTIVITIES.find((a) => a.id === screen.activity)!;
+    return (
+      <main className="home">
+        <header className="home-head">
+          <button type="button" onClick={home}>
+            Back
+          </button>
+          <h1>{activity.title}</h1>
+          {gear}
+        </header>
+        <section aria-label={activity.title}>{tiles(activity.chars, null)}</section>
+        {settingsSheet}
+      </main>
+    );
+  }
+
   const task = child?.task ?? null;
   // A file from a newer build may set letters this build does not have yet.
-  const letters = task ? task.letters.filter((c) => findLetter(c)) : VICTORIAN_LETTERS.map((l) => l.char);
+  const taskLetters = task ? task.letters.filter((c) => findCharacter(c)) : [];
   return (
     <main className="home">
       <header className="home-head">
         <h1>{child ? `${child.name}'s letters` : 'Trace a letter'}</h1>
+        {gear}
         <button type="button" className="ot-button" onClick={() => setScreen({ name: 'ot' })}>
           OT area
         </button>
       </header>
-      {task && taskDone(task) && (
-        <p className="task-done" role="status">
-          All done. Great tracing!
-        </p>
+      {task ? (
+        <>
+          {taskDone(task) && (
+            <p className="task-done" role="status">
+              All done. Great tracing!
+            </p>
+          )}
+          <section aria-label="Task">{tiles(taskLetters, task)}</section>
+        </>
+      ) : (
+        <nav className="activities" aria-label="Activities">
+          {ACTIVITIES.map((a) => (
+            <button key={a.id} type="button" className={`activity activity-${a.id}`} onClick={() => setScreen({ name: 'picker', activity: a.id })}>
+              <span className="activity-face" aria-hidden="true">
+                {a.face}
+              </span>
+              <span className="activity-title">{a.title}</span>
+            </button>
+          ))}
+        </nav>
       )}
-      {GROUPS.map((g) => {
-        const shown = VICTORIAN_LETTERS.filter((l) => l.kind === g.kind && letters.includes(l.char));
-        if (shown.length === 0) return null;
-        return (
-          <section key={g.kind} aria-label={g.title}>
-            <h2 className="group-title">{g.title}</h2>
-            <div className="letter-tiles">
-              {shown.map((l) => (
-                <LetterTile
-                  key={l.char}
-                  char={l.char}
-                  name={l.name}
-                  variant={settings}
-                  child={child?.id ?? null}
-                  task={task}
-                  onOpen={() => setScreen({ name: 'trace', char: l.char })}
-                />
-              ))}
-            </div>
-          </section>
-        );
-      })}
-      <SettingsPanel settings={settings} onChange={(s) => (child ? changeChild({ ...child, settings: s }) : setGuestSettings(s))} />
-      <button type="button" className="wide-button" onClick={() => setScreen({ name: 'speed' })}>
-        Pencil speed check
-      </button>
-      <button type="button" className="wide-button" onClick={() => setScreen({ name: 'check' })}>
-        Check the letters
-      </button>
+      <div className="grown-ups">
+        <button type="button" onClick={() => setScreen({ name: 'speed' })}>
+          Pencil speed check
+        </button>
+        <button type="button" onClick={() => setScreen({ name: 'check' })}>
+          Check the letters
+        </button>
+      </div>
       <p className="status" data-testid="status">
         {status.offline === 'ready' ? 'Works offline. ' : status.offline === 'not-yet' ? 'Getting ready to work offline. ' : 'Offline use needs a secure (https) address. '}
         {status.storage === 'kept'
@@ -131,6 +220,7 @@ export function App({ status }: { status: AppStatus }) {
             ? 'Add the app to the Home Screen so saved pictures are kept.'
             : ''}
       </p>
+      {settingsSheet}
     </main>
   );
 }
@@ -141,9 +231,12 @@ function LetterTile(props: {
   variant: LetterVariant;
   child: string | null;
   task: Task | null;
+  /** The best 5 stars run, shown in 5 stars mode; null in normal mode. */
+  stars: number | null;
+  traced: number;
   onOpen: () => void;
 }) {
-  const { char, name, variant, child, task, onOpen } = props;
+  const { char, name, variant, child, task, stars, traced, onOpen } = props;
   const url = usePictureUrl(child, char);
   const done = task ? (task.done[char] ?? 0) : 0;
   const finished = task ? letterDone(task, char) : false;
@@ -156,6 +249,15 @@ function LetterTile(props: {
     >
       <LetterGlyph char={char} variant={variant} />
       {url && <img className="letter-picture" src={url} alt="" />}
+      {stars !== null ? (
+        <Stars earned={stars} label={`${stars} of 5 stars`} />
+      ) : (
+        traced > 0 && (
+          <span className="traced" data-testid={`traced-${char}`}>
+            ★ {traced}
+          </span>
+        )
+      )}
       {task && (
         <span className="ticks" aria-hidden="true">
           {Array.from({ length: task.times }, (_, i) => (

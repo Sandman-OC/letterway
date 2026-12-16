@@ -1,12 +1,16 @@
-import { pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
+import { distance, indexAt, pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
 import type { Metrics } from '../engine/metrics.ts';
 import { finishedStampArcs, stampArcs, Tracer, type TraceEvent } from '../engine/tracer.ts';
 import type { CharacterDef } from '../letters/victorian.ts';
-import type { Settings } from '../settings.ts';
+import type { Guide } from '../play/stars.ts';
+import type { LetterSize, Settings } from '../settings.ts';
+import { drawDemoHand } from './demoHand.ts';
 
 export interface TraceViewOptions {
   letter: CharacterDef;
   settings: Settings;
+  /** The path width and guide for this tracing; defaults to the settings' own. */
+  rule?: { pathWidth: Settings['pathWidth']; guide: Guide };
   picture: ImageBitmap;
   metrics?: Metrics;
   /** Speed check scribble: a pencil line follows the pen anywhere, with no tracing rules. */
@@ -32,7 +36,16 @@ const COLORS = {
   end: '#e0443a',
   pencil: '#3b3561',
   head: '#2fa84f',
+  demo: '#f08a24',
 };
+
+/** Share of the tracing area's height the letter box fills, per size setting. */
+const SIZE_SCALE: Record<LetterSize, number> = { big: 1, medium: 0.78, small: 0.58 };
+
+/** Demo hand speed along a stroke, in body units per second. */
+const DEMO_SPEED = { slow: 0.55, normal: 0.9, fast: 1.5 };
+/** Pause before each demo stroke, so a pen lift between strokes can be seen. */
+const DEMO_PAUSE = 0.35;
 
 /** Vertical room the letter box needs, in body units: descender to ascender plus margins. */
 const BOX_TOP = 2.3;
@@ -76,10 +89,15 @@ export class TraceView {
   private trailDirty = true;
   private oldestPending: number | null = null;
 
+  private demoStart: number | null = null;
+  private demoDone: (() => void) | null = null;
+  /** With the model hidden, a touch that misses the start shows the start dot. */
+  private hint = false;
+
   constructor(host: HTMLElement, opts: TraceViewOptions) {
     this.host = host;
     this.opts = opts;
-    this.tracer = new Tracer(opts.letter, opts.settings);
+    this.tracer = this.makeTracer();
     const make = (name: string) => {
       const c = document.createElement('canvas');
       c.className = `trace-canvas trace-${name}`;
@@ -109,6 +127,8 @@ export class TraceView {
   }
 
   destroy(): void {
+    this.demoStart = null;
+    this.demoDone = null;
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
     this.base.remove();
@@ -122,8 +142,51 @@ export class TraceView {
     this.schedule();
   }
 
+  private makeTracer(): Tracer {
+    const { settings, rule } = this.opts;
+    return new Tracer(this.opts.letter, { offPath: settings.offPath, easyKeys: settings.easyKeys, pathWidth: rule?.pathWidth ?? settings.pathWidth });
+  }
+
+  private get guide(): Guide {
+    return this.opts.rule?.guide ?? (this.opts.settings.showModel ? 'model' : 'dots');
+  }
+
+  /** The trail lies on the model's centre line rather than under the finger. */
+  private get onModel(): boolean {
+    return this.opts.settings.drawOnModel;
+  }
+
+  /** Pixels per body unit at the current size. */
+  get unitPx(): number {
+    return this.scale;
+  }
+
+  get demoPlaying(): boolean {
+    return this.demoStart !== null;
+  }
+
+  /**
+   * The demo: a hand draws each stroke in order from its start dot, at the
+   * chosen demo speed. A touch on the surface stops it so the child can start.
+   */
+  playDemo(onDone?: () => void): void {
+    this.demoStart = performance.now();
+    this.demoDone = onDone ?? null;
+    this.schedule();
+  }
+
+  stopDemo(): void {
+    if (this.demoStart === null) return;
+    this.demoStart = null;
+    const done = this.demoDone;
+    this.demoDone = null;
+    this.schedule();
+    done?.();
+  }
+
   restart(): void {
-    this.tracer = new Tracer(this.opts.letter, this.opts.settings);
+    this.tracer = this.makeTracer();
+    this.hint = false;
     this.pencil = [];
     this.free = [];
     this.active = null;
@@ -173,7 +236,8 @@ export class TraceView {
       }
     }
     const widthUnits = Math.max(1.8, maxX - minX + 1.0);
-    this.scale = Math.min(h / (BOX_TOP - BOX_BOTTOM), w / widthUnits);
+    const size = this.opts.freeDraw ? 1 : SIZE_SCALE[this.opts.settings.size];
+    this.scale = Math.min(h / (BOX_TOP - BOX_BOTTOM), w / widthUnits) * size;
     this.ox = w / 2 - ((minX + maxX) / 2) * this.scale;
     this.oy = h / 2 + ((BOX_TOP + BOX_BOTTOM) / 2) * this.scale;
     this.baseDirty = true;
@@ -189,6 +253,7 @@ export class TraceView {
 
   private readonly onDown = (e: PointerEvent): void => {
     e.preventDefault();
+    this.stopDemo();
     if (this.active !== null) {
       // A resting palm often lands before the Pencil. The Pencil takes over;
       // any other second touch is ignored.
@@ -245,7 +310,10 @@ export class TraceView {
 
   private handle(events: TraceEvent[]): void {
     for (const ev of events) {
-      if (ev.type === 'off-path') {
+      if (ev.type === 'missed' && this.guide === 'none' && !this.hint) {
+        this.hint = true;
+        this.baseDirty = true;
+      } else if (ev.type === 'off-path') {
         if (ev.rule !== 'stay') {
           const line = this.pencil[ev.stroke];
           if (line) this.pencil[ev.stroke] = line.filter((q) => q.progress <= ev.progress);
@@ -253,6 +321,7 @@ export class TraceView {
         }
         this.baseDirty = true;
       } else if (ev.type === 'stroke-done' || ev.type === 'started' || ev.type === 'resumed') {
+        if (ev.type === 'started') this.hint = false;
         this.baseDirty = true;
         if (ev.type === 'stroke-done') this.trailDirty = true;
       }
@@ -323,32 +392,36 @@ export class TraceView {
     if (this.opts.freeDraw) return;
 
     const t = this.tracer;
-    const band = 2 * t.halfWidth * this.scale;
+    const show = this.guide;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    t.strokes.forEach((s, i) => {
-      this.path(ctx, s);
-      ctx.lineWidth = band;
-      const current = i === t.strokeIndex;
-      ctx.strokeStyle = i < t.strokeIndex ? COLORS.bandDone : current && t.phase === 'off' ? COLORS.bandOff : COLORS.band;
-      ctx.stroke();
-    });
-    t.strokes.forEach((s) => {
-      this.path(ctx, s);
-      ctx.lineWidth = Math.max(2, this.scale * 0.02);
-      ctx.setLineDash([this.scale * 0.05, this.scale * 0.05]);
-      ctx.strokeStyle = COLORS.model;
-      ctx.stroke();
-    });
-    ctx.setLineDash([]);
+    if (show === 'model') {
+      const band = 2 * t.halfWidth * this.scale;
+      t.strokes.forEach((s, i) => {
+        this.path(ctx, s);
+        ctx.lineWidth = band;
+        const current = i === t.strokeIndex;
+        ctx.strokeStyle = i < t.strokeIndex ? COLORS.bandDone : current && t.phase === 'off' ? COLORS.bandOff : COLORS.band;
+        ctx.stroke();
+      });
+      t.strokes.forEach((s) => {
+        this.path(ctx, s);
+        ctx.lineWidth = Math.max(2, this.scale * 0.02);
+        ctx.setLineDash([this.scale * 0.05, this.scale * 0.05]);
+        ctx.strokeStyle = COLORS.model;
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+    }
 
     const s = t.stroke;
     if (!s) return;
+    if (show === 'none' && !this.hint) return;
     const r = Math.max(10, this.scale * 0.075);
-    this.dot(ctx, s.points[s.points.length - 1]!, r, COLORS.end);
+    if (show === 'model') this.dot(ctx, s.points[s.points.length - 1]!, r, COLORS.end);
     if (t.progress === 0) {
       this.dot(ctx, s.points[0]!, r * 1.15, COLORS.start);
-      this.arrow(ctx, s);
+      if (show === 'model') this.arrow(ctx, s);
       if (t.strokes.length > 1) {
         const q = this.toScreen(s.points[0]!);
         ctx.fillStyle = COLORS.pencil;
@@ -412,15 +485,37 @@ export class TraceView {
     if (full) {
       for (let i = 0; i < t.strokeIndex && i < t.strokes.length; i++) {
         const s = t.strokes[i]!;
-        for (const a of finishedStampArcs(s.length, spacing)) stamp(pointAt(s, a));
+        if (this.onModel) for (const a of finishedStampArcs(s.length, spacing)) stamp(pointAt(s, a));
+        else for (const p of stampsAlong(this.fingerLine(i), spacing)) stamp(p);
       }
     }
     const s = t.stroke;
     if (!s || (t.progress === 0 && t.phase !== 'drawing')) return;
-    const arcs = stampArcs(t.progress, spacing);
     // A stroke only grows between full redraws, so only new stamps are drawn.
-    for (let i = this.stamped; i < arcs.length; i++) stamp(pointAt(s, arcs[i]!));
-    this.stamped = arcs.length;
+    if (this.onModel) {
+      const arcs = stampArcs(t.progress, spacing);
+      for (let i = this.stamped; i < arcs.length; i++) stamp(pointAt(s, arcs[i]!));
+      this.stamped = arcs.length;
+    } else {
+      const at = stampsAlong(this.fingerLine(t.strokeIndex), spacing);
+      for (let i = this.stamped; i < at.length; i++) stamp(at[i]!);
+      this.stamped = at.length;
+    }
+  }
+
+  private fingerLine(stroke: number): Point[] {
+    return (this.pencil[stroke] ?? []).map((q) => q.p);
+  }
+
+  /** Stroke `i`'s trail: the model's centre line up to the progress made, or where the finger went. */
+  private trailLine(i: number): Point[] {
+    if (!this.onModel) return this.fingerLine(i);
+    const t = this.tracer;
+    const s = t.strokes[i];
+    if (!s || i > t.strokeIndex) return [];
+    if (i < t.strokeIndex) return s.points;
+    if (t.progress === 0) return [];
+    return s.points.slice(0, indexAt(s, t.progress) + 1);
   }
 
   private pencilStyle(ctx: CanvasRenderingContext2D): void {
@@ -434,11 +529,11 @@ export class TraceView {
     this.pencilStyle(ctx);
     const t = this.tracer;
     if (full) {
-      for (let i = 0; i < t.strokeIndex; i++) this.polyline(ctx, (this.pencil[i] ?? []).map((q) => q.p), 0);
+      for (let i = 0; i < t.strokeIndex; i++) this.polyline(ctx, this.trailLine(i), 0);
       this.pencilDrawn = 0;
     }
-    const line = this.pencil[t.strokeIndex] ?? [];
-    this.polyline(ctx, line.map((q) => q.p), this.pencilDrawn);
+    const line = this.trailLine(t.strokeIndex);
+    this.polyline(ctx, line, this.pencilDrawn);
     this.pencilDrawn = Math.max(0, line.length - 1);
   }
 
@@ -470,7 +565,8 @@ export class TraceView {
   private drawTip(): void {
     const ctx = this.tipCtx;
     this.begin(ctx);
-    const pencilTip = this.opts.freeDraw || this.opts.settings.trail === 'pencil';
+    if (this.demoStart !== null) this.drawDemo(ctx, (performance.now() - this.demoStart) / 1000);
+    const pencilTip = this.opts.freeDraw || (this.opts.settings.trail === 'pencil' && !this.onModel);
     if (pencilTip && this.predicted && this.active !== null) {
       const line = this.opts.freeDraw
         ? this.free[this.free.length - 1]
@@ -494,4 +590,60 @@ export class TraceView {
       ctx.stroke();
     }
   }
+
+  /** The demo `seconds` after it began: the strokes drawn so far, and the hand at the pen point. */
+  private drawDemo(ctx: CanvasRenderingContext2D, seconds: number): void {
+    const speed = DEMO_SPEED[this.opts.settings.demoSpeed];
+    const strokes = this.tracer.strokes;
+    let left = seconds;
+    let tip: Point | null = null;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(6, this.scale * 0.07);
+    ctx.strokeStyle = COLORS.demo;
+    ctx.globalAlpha = 0.85;
+    for (const s of strokes) {
+      left -= DEMO_PAUSE;
+      if (left < 0) {
+        tip ??= s.points[0]!;
+        break;
+      }
+      const along = Math.min(s.length, left * speed);
+      this.path(ctx, s, along);
+      ctx.stroke();
+      tip = pointAt(s, along);
+      left -= s.length / speed;
+      if (left < 0) break;
+    }
+    ctx.restore();
+    if (left >= DEMO_PAUSE) {
+      // The whole letter has been shown and held for a moment.
+      this.stopDemo();
+      return;
+    }
+    if (tip) drawDemoHand(ctx, this.toScreen(tip), Math.max(60, this.scale * 0.55), this.opts.settings.hand === 'left');
+    this.schedule();
+  }
+}
+
+/** Points every `spacing` along a polyline, from its first point. */
+export function stampsAlong(points: Point[], spacing: number): Point[] {
+  const first = points[0];
+  if (!first) return [];
+  const out: Point[] = [first];
+  let carried = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const len = distance(a, b);
+    let at = spacing - carried;
+    while (at <= len) {
+      const k = at / len;
+      out.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+      at += spacing;
+    }
+    carried = (carried + len) % spacing;
+  }
+  return out;
 }
