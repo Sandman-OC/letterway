@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { findCharacter } from '../letters/shapes.ts';
-import { STAR_COUNT, tracingRule, type Finish, type StarRecord } from '../play/stars.ts';
+import { STAR_COUNT, tracingRule, type Finish, type StarRecord, type StepRule } from '../play/stars.ts';
+import { GUEST, newAttemptId, type Attempt, type AttemptRecorder } from '../reports/attempt.ts';
 import type { Settings } from '../settings.ts';
+import { saveAttempt } from '../storage/attempts.ts';
 import { SettingsSheet } from './SettingsSheet.tsx';
 import { say, spokenName } from './speech.ts';
 import { TraceView } from './traceView.ts';
@@ -41,6 +43,32 @@ export function Stars({ earned, label }: { earned: number; label: string }) {
   );
 }
 
+/** The attempt a tracing surface recorded, as the OT's reports keep it. */
+function toAttempt(rec: AttemptRecorder, finished: boolean, ctx: { owner: string; char: string; settings: Settings; rule: StepRule; star: number | null }): Attempt {
+  return {
+    id: newAttemptId(),
+    owner: ctx.owner,
+    char: ctx.char,
+    startedAt: rec.startedAt!.toISOString(),
+    seconds: Math.round(rec.duration / 100) / 10,
+    finished,
+    form: ctx.settings.form,
+    hand: ctx.settings.hand,
+    star: ctx.star,
+    pathWidth: ctx.rule.pathWidth,
+    guide: ctx.rule.guide,
+    offPath: rec.offPath,
+    missedStarts: rec.missedStarts,
+    // Copies: the touch that reached the end dot keeps adding points until it lifts.
+    lines: rec.lines.map((l) => ({ ...l, points: l.points.slice() })),
+  };
+}
+
+/** Saves after the event that finished the tracing has been handled, so drawing never waits on storage. */
+function keep(attempt: Attempt): void {
+  setTimeout(() => void saveAttempt(attempt).catch(() => undefined), 0);
+}
+
 export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFinished, onSettings }: Props) {
   const letter = findCharacter(char, settings)!;
   const fiveStars = settings.mode === 'five-stars';
@@ -69,13 +97,19 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
 
   useEffect(() => {
     if (!host.current || !picture) return;
+    const ctx = { owner: child ?? GUEST, char, settings, rule, star: fiveStars ? step + 1 : null };
+    let kept = false;
     const v = new TraceView(host.current, {
       letter,
       settings,
       rule,
       picture: picture.bitmap,
       onEvent: (e) => {
-        if (e.type === 'letter-done') setDone(finished.current(char));
+        if (e.type !== 'letter-done') return;
+        const finish = finished.current(char);
+        kept = true;
+        keep(toAttempt(v.attempt, true, { ...ctx, star: finish.star }));
+        setDone(finish);
       },
     });
     view.current = v;
@@ -89,11 +123,13 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       // A surface replaced mid-demo (a setting changed, or React's development
       // remount) plays the demo again on the new one.
       if (v.demoPlaying) autoDemo.current = true;
+      // A tracing left part way (Back, Again, Next or a setting changed) is an attempt too.
+      if (!kept && v.attempt.started) keep(toAttempt(v.attempt, false, ctx));
       v.destroy();
       if (view.current === v) view.current = null;
       if (window.__traceView === v) window.__traceView = undefined;
     };
-  }, [picture, letter, settings, rule.pathWidth, rule.guide, char, round]);
+  }, [picture, letter, settings, rule.pathWidth, rule.guide, char, round, child, step]);
 
   const showMe = () => {
     setDemo(true);

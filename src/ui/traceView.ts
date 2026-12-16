@@ -3,6 +3,7 @@ import type { Metrics } from '../engine/metrics.ts';
 import { finishedStampArcs, stampArcs, Tracer, type TraceEvent } from '../engine/tracer.ts';
 import type { Traceable } from '../letters/victorian.ts';
 import type { Guide } from '../play/stars.ts';
+import { AttemptRecorder } from '../reports/attempt.ts';
 import type { LetterSize, Settings } from '../settings.ts';
 import { drawDemoHand } from './demoHand.ts';
 
@@ -93,6 +94,8 @@ export class TraceView {
   private demoDone: (() => void) | null = null;
   /** With the model hidden, a touch that misses the start shows the start dot. */
   private hint = false;
+  /** What the child's hand did in this tracing, for the OT's reports. */
+  private recorder = new AttemptRecorder();
 
   constructor(host: HTMLElement, opts: TraceViewOptions) {
     this.host = host;
@@ -161,6 +164,11 @@ export class TraceView {
     return this.scale;
   }
 
+  /** The pen lines and counts of the tracing on this surface so far. */
+  get attempt(): AttemptRecorder {
+    return this.recorder;
+  }
+
   get demoPlaying(): boolean {
     return this.demoStart !== null;
   }
@@ -187,6 +195,7 @@ export class TraceView {
   restart(): void {
     this.tracer = this.makeTracer();
     this.hint = false;
+    this.recorder = new AttemptRecorder();
     this.pencil = [];
     this.free = [];
     this.active = null;
@@ -258,6 +267,7 @@ export class TraceView {
       // A resting palm often lands before the Pencil. The Pencil takes over;
       // any other second touch is ignored.
       if (!(e.pointerType === 'pen' && this.activeType !== 'pen')) return;
+      this.recorder.up(null, null, wallClock(e));
       this.tracer.up();
     }
     this.active = e.pointerId;
@@ -267,7 +277,12 @@ export class TraceView {
     if (this.opts.freeDraw) {
       this.free.push([p]);
     } else {
-      this.handle(this.tracer.down(p));
+      const finished = this.tracer.done;
+      const stroke = this.tracer.strokeIndex;
+      const events = this.tracer.down(p);
+      // Touches after the end dot belong to no tracing.
+      if (!finished) this.recorder.down(p.x, p.y, wallClock(e), stroke, events[0]?.type !== 'missed');
+      this.handle(events);
       if (this.tracer.phase === 'drawing') this.addPencil(p);
     }
     this.schedule();
@@ -283,6 +298,7 @@ export class TraceView {
       if (this.opts.freeDraw) {
         this.free[this.free.length - 1]?.push(p);
       } else {
+        this.recorder.move(p.x, p.y, wallClock(s));
         this.handle(this.tracer.move(p));
         if (this.tracer.phase === 'drawing') this.addPencil(p);
       }
@@ -299,6 +315,11 @@ export class TraceView {
     if (e.pointerId !== this.active) return;
     this.active = null;
     this.predicted = null;
+    if (!this.opts.freeDraw) {
+      // A cancelled touch (the system took it over) has no lift point of its own.
+      const p = e.type === 'pointerup' ? this.toUnits(e.clientX, e.clientY) : null;
+      this.recorder.up(p?.x ?? null, p?.y ?? null, wallClock(e));
+    }
     this.tracer.up();
     this.schedule();
   };
@@ -310,6 +331,8 @@ export class TraceView {
 
   private handle(events: TraceEvent[]): void {
     for (const ev of events) {
+      if (ev.type === 'missed') this.recorder.missedStarts++;
+      if (ev.type === 'off-path') this.recorder.offPath++;
       if (ev.type === 'missed' && this.guide === 'none' && !this.hint) {
         this.hint = true;
         this.baseDirty = true;
@@ -625,6 +648,11 @@ export class TraceView {
     if (tip) drawDemoHand(ctx, this.toScreen(tip), Math.max(60, this.scale * 0.55), this.opts.settings.hand === 'left');
     this.schedule();
   }
+}
+
+/** An event's time as wall-clock ms; coalesced samples carry their own. */
+function wallClock(e: Event): number {
+  return performance.timeOrigin + e.timeStamp;
 }
 
 /** Points every `spacing` along a polyline, from its first point. */
