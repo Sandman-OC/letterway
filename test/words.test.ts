@@ -78,17 +78,15 @@ test('letters in a word never touch and are evenly spaced', () => {
   }
 });
 
-test("a word follows the child's hand but keeps the unjoined form", () => {
+test("a word follows the child's hand", () => {
   // Left-handed t draws its bar right to left, so the bar starts right of its stem.
-  const left = findWord('at', { form: 'joined', hand: 'left' })!;
+  const left = findWord('at', { form: 'unjoined', hand: 'left' })!;
   const leftT = findLetter('t', { form: 'unjoined', hand: 'left' })!;
   const a = findLetter('a', { form: 'unjoined', hand: 'left' })!;
   assert.equal(left.strokes.length, a.strokes.length + leftT.strokes.length);
   const bar = left.strokes[2]!;
   const stem = left.strokes[1]!;
   assert.equal(+(bar.start.x - stem.start.x).toFixed(6), +(leftT.strokes[1]!.start.x - leftT.strokes[0]!.start.x).toFixed(6));
-  // No joined entry: a starts where the unjoined a starts, not on the baseline.
-  assert.equal(left.strokes[0]!.start.y, a.strokes[0]!.start.y);
 });
 
 test('a word opens through the same lookup as a letter, and an untraceable one does not', () => {

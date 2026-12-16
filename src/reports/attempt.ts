@@ -8,12 +8,12 @@ export const GUEST: AttemptOwner = 'guest';
 
 /**
  * One touch of the finger or Pencil, from the moment it lands to the moment it
- * lifts: what the child's hand did, wherever it went, so a replay shows it as
+ * lifts, or to a join it runs on through into the next stroke: what the child's hand did, wherever it went, so a replay shows it as
  * it happened. Points are body units, y up, as the stroke data is; `t` is
  * milliseconds since the attempt's first touch.
  */
 export interface PenLine {
-  /** The letter's stroke (0-based) being traced when the touch landed. */
+  /** The letter's stroke (0-based) being traced when the touch landed or ran on into it. */
   stroke: number;
   /** The touch landed on the start dot or the carry-on point, so the tracing counted it. */
   counted: boolean;
@@ -90,6 +90,19 @@ export class AttemptRecorder {
 
   move(x: number, y: number, now: number): void {
     if (this.current) this.add(x, y, now, false);
+  }
+
+  /**
+   * The touch ran on through a join into `stroke`. Its line is split there,
+   * starting the new one at the last point kept, so each line still names
+   * the one stroke it traced.
+   */
+  carryOn(stroke: number): void {
+    const from = this.current;
+    if (!from) return;
+    const n = from.points.length;
+    this.current = { stroke, counted: true, points: from.points.slice(n - 3) };
+    this.lines.push(this.current);
   }
 
   up(x: number | null, y: number | null, now: number): void {

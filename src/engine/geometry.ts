@@ -20,6 +20,11 @@ export interface StrokeDef {
    * to every segment end. The stroke's own end is always a key point.
    */
   keys?: number[];
+  /**
+   * Starts where the stroke before it ended and is written on from there
+   * without lifting, as a join in joined writing is.
+   */
+  joined?: boolean;
 }
 
 export interface SampledStroke {

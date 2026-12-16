@@ -67,3 +67,31 @@ export function factsFor(
   if (variant.form === 'joined' && kind === 'lower') rows.push(facts.joined.get(char)!);
   return rows.filter(Boolean);
 }
+
+/** One row of the facts document's "Joins between letters" table: a kind of join. */
+export interface JoinRow {
+  /** Two letters joined this way, which the OT checks the row against. */
+  example: string;
+  /** The exit's name, as "Diagonal exit", "Horizontal exit" or "Tail". */
+  exit: string;
+  /** The letters each side of the join, as the row lists them. */
+  from: string[];
+  into: string[];
+  how: string;
+}
+
+/** Reads the kinds of join out of the facts document. */
+export function parseJoins(markdown: string): JoinRow[] {
+  const body = markdown.split(/^## /m).find((s) => s.startsWith('Joins between letters'));
+  if (!body) throw new Error('victoria-letters.md has no "Joins between letters" section');
+  const letters = (cell: string) => (cell.match(/\b[a-z]\b/g) ?? []);
+  return body
+    .split('\n')
+    .filter((line) => line.startsWith('|'))
+    .slice(2)
+    .map((line) => {
+      const [example, from, into, how] = line.split('|').slice(1, -1).map(clean) as [string, string, string, string];
+      const [exit, list] = from.split(':') as [string, string];
+      return { example, exit: exit.trim(), from: letters(list), into: into === 'any letter' ? [] : letters(into), how };
+    });
+}

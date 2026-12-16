@@ -335,6 +335,7 @@ export class TraceView {
     for (const ev of events) {
       if (ev.type === 'missed') this.recorder.missedStarts++;
       if (ev.type === 'off-path') this.recorder.offPath++;
+      if (ev.type === 'started' && ev.joined) this.recorder.carryOn(ev.stroke);
       if (ev.type === 'missed' && this.guide === 'none' && !this.hint) {
         this.hint = true;
         this.baseDirty = true;
@@ -630,8 +631,9 @@ export class TraceView {
     ctx.lineWidth = Math.max(6, this.scale * 0.07);
     ctx.strokeStyle = COLORS.demo;
     ctx.globalAlpha = 0.85;
-    for (const s of strokes) {
-      left -= DEMO_PAUSE;
+    for (const [i, s] of strokes.entries()) {
+      // The hand lifts between strokes, but runs straight on into a join.
+      if (!this.tracer.joined[i]) left -= DEMO_PAUSE;
       if (left < 0) {
         tip ??= s.points[0]!;
         break;

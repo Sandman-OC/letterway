@@ -106,9 +106,22 @@ Words (piece 9), opened from **Word lists** in the OT area:
   every list shows. The home screen then has a **Words** activity.
 - A word is traced letter by letter with the same rules and settings as a letter, each letter's
   own Victorian strokes set side by side with even spacing, and each letter's own picture along its
-  trail. Stars and 5 stars mode count per word. Words are traced in the unjoined form for now: the
-  joins between letters are a later piece.
+  trail. Stars and 5 stars mode count per word.
 - Backups carry the word lists and recordings; a child's file carries the lists given to them.
+
+Joined writing (piece 11), with **Joined** chosen under Letter form:
+
+- Words are written in Victorian joined form, following the guide's joined charts and the rules in
+  [`docs/victoria-letters.md`](docs/victoria-letters.md) under "Joins between letters". A diagonal
+  exit rises into the next letter, a horizontal exit (b, o, r, v, w and the crossbars of f and t)
+  runs along the body top, and the pen lifts after a tail (g, j, q, y, z), a capital or a numeral.
+  The first letter of a word has no entry.
+- Joined letters are traced without lifting: reaching the end of one letter carries straight on
+  into the join. The dot on i is placed before its join, and the demo hand runs through each join.
+- A report's replay splits a touch where it runs on through a join, so each colour names one stroke.
+- **Check the letters** has a **Joins** set in the joined form: each of the 13 kinds of join, played
+  on an example pair beside the facts document's words, with a tick that covers every pair joined
+  that way. The printed check sheet includes them.
 
 ## Commands
 

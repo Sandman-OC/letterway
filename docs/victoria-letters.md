@@ -165,7 +165,8 @@ On the guide's joined charts (a to n, o to z), each letter is reached by an upst
 of the letter before. Written on its own, a letter's joined form is its unjoined form with that
 upstroke: a diagonal entry from the baseline, at about 45 degrees (steeper up to an ascender),
 rising to the letter's usual start. Its strokes, exits and dots stay as unjoined. The joins
-between two particular letters (after a horizontal exit or a tail) belong to joined words.
+between two particular letters (after a horizontal exit or a tail) are in "Joins between letters"
+below.
 
 | Letter | Strokes | Entry |
 | --- | --- | --- |
@@ -195,6 +196,49 @@ between two particular letters (after a horizontal exit or a tail) belong to joi
 | x | 2 | Up into the rounded entry |
 | y | 1 | Up to the body top, then down |
 | z | 1 | Up into the rounded entry |
+
+## Joins between letters
+
+How two lower-case letters are joined inside a word, read from the guide's joined charts (a to n,
+o to z) and its words on pen lifts. A join depends only on how the first letter ends and how the
+second starts:
+
+- The join is a line from the end of the first letter's exit to the second letter's start, and
+  the second letter then carries on as it is written on its own. The first letter of a word has
+  no entry.
+- From a **diagonal exit** the join rises from near the baseline. On the charts it crosses the
+  left side of a round letter on its way to 1 o'clock, and crosses the bottom of s on its way out.
+- From a **horizontal exit** the join runs along the body top ("joining at the top"). On the
+  charts b runs straight into the top of c, o into p, w into x and the crossbar of f into g and
+  of t into u.
+- The join leaves from the end of the letter's last stroke, written on without lifting. On **i**
+  the dot comes after the stem, so the join leaves from the stem's exit after the dot.
+- After a **tail** (g, j, q, y, z) the pen lifts, as the charts show after g, j, q and y, and the
+  next letter starts as it does on its own. Speed loops are optional in the guide and not built.
+- Capitals and numerals are not joined, before or after.
+- **Left-handed:** f and t draw their crossbars right to left, so neither crossbar leads on. t
+  joins from its stem's diagonal exit, after the crossbar; f does not join.
+
+Each row below is one kind of join. The OT ticks each row on the check screen against its example.
+
+| Example | From | Into | How it is joined |
+| --- | --- | --- | --- |
+| ca | Diagonal exit: a c d e h i k l m n p s u x | a c d g o q | Up from the exit to 1 o'clock (12 o'clock on o), then back over the top |
+| lu | Diagonal exit: a c d e h i k l m n p s u x | i j p t u v w y | Up from the exit to the body top (above it on t), then down |
+| al | Diagonal exit: a c d e h i k l m n p s u x | b f h k l | Up from the exit to the ascender top (f's start just below it), then down (over the top on f) |
+| he | Diagonal exit: a c d e h i k l m n p s u x | e | Up from the exit to 9 o'clock, running on up to the right |
+| am | Diagonal exit: a c d e h i k l m n p s u x | m n r x z | Up from the exit into the rounded entry |
+| us | Diagonal exit: a c d e h i k l m n p s u x | s | Up from the exit to the top of the s, then clockwise round the bottom |
+| oa | Horizontal exit: b f o r t v w | a c d g o q | Along the body top to 1 o'clock (12 o'clock on o), then back over the top |
+| wi | Horizontal exit: b f o r t v w | i j p t u v w y | Along the body top to the start, then down |
+| ol | Horizontal exit: b f o r t v w | b f h k l | From the body top up to the ascender top (f's start just below it), then down (over the top on f) |
+| ve | Horizontal exit: b f o r t v w | e | From the body top down to 9 o'clock, then up to the right |
+| on | Horizontal exit: b f o r t v w | m n r x z | Along the body top into the first downstroke, without the rounded entry |
+| os | Horizontal exit: b f o r t v w | s | Along the body top to the top of the s, then clockwise round the bottom |
+| gu | Tail: g j q y z | any letter | No join: the pen lifts and the next letter starts as it does on its own |
+
+r has no exit of its own on the charts; it is joined from the end of its shoulder, at the top
+right of the body, like a horizontal exit.
 
 ## Measurements
 

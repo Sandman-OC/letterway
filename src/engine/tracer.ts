@@ -48,7 +48,8 @@ const EASY_END_TOLERANCE = 0.12;
 
 export type TraceEvent =
   | { type: 'missed' }
-  | { type: 'started'; stroke: number }
+  /** `joined`: carried on into a joined stroke without lifting. */
+  | { type: 'started'; stroke: number; joined?: boolean }
   | { type: 'resumed'; stroke: number }
   | { type: 'progress'; stroke: number; progress: number }
   | { type: 'off-path'; stroke: number; rule: OffPathRule; progress: number }
@@ -59,6 +60,8 @@ type Phase = 'waiting' | 'drawing' | 'off' | 'done';
 
 export class Tracer {
   readonly strokes: SampledStroke[];
+  /** Strokes written on from the end of the one before without lifting (joins). */
+  readonly joined: boolean[];
   readonly options: TraceOptions;
   strokeIndex = 0;
   /** Distance travelled along the current stroke, in body units. */
@@ -70,6 +73,7 @@ export class Tracer {
 
   constructor(letter: Traceable, options: TraceOptions) {
     this.strokes = letter.strokes.map(sampleStroke);
+    this.joined = letter.strokes.map((s) => s.joined === true);
     this.options = options;
   }
 
@@ -151,6 +155,7 @@ export class Tracer {
     const stroke = this.stroke!;
     const near = nearestInWindow(stroke, q, this.progress - LOOK_BACK, this.progress + LOOK_AHEAD);
     if (near.dist > this.bandAt(stroke, stroke.arc[near.index]!)) return [this.leavePath()];
+    const carriesOn = this.joined[this.strokeIndex + 1] === true;
     const s = stroke.arc[near.index]!;
     if (s <= this.progress) return [];
     this.progress = s;
@@ -158,19 +163,24 @@ export class Tracer {
       this.keysPassed++;
     }
     const events: TraceEvent[] = [{ type: 'progress', stroke: this.strokeIndex, progress: this.progress }];
-    const endTolerance = this.options.easyKeys ? EASY_END_TOLERANCE : END_TOLERANCE;
-    if (this.progress >= stroke.length - endTolerance) events.push(...this.finishStroke());
+    // Before a join there is no end dot to lift at: the stroke must be followed
+    // to its true end, so the hand is on the join's start when it carries on.
+    const endTolerance = this.options.easyKeys && !carriesOn ? EASY_END_TOLERANCE : END_TOLERANCE;
+    if (this.progress >= stroke.length - endTolerance) events.push(...this.finishStroke(carriesOn));
     return events;
   }
 
   /** Half the band's width at arc length `s` of `stroke`. */
   private bandAt(stroke: SampledStroke, s: number): number {
     if (!this.options.easyKeys) return this.halfWidth;
-    const nearKey = stroke.keyArcs.some((k) => Math.abs(k - s) <= EASY_REACH);
+    // A join's start is the corner where the letter before turns into it.
+    const nearJoin = this.joined[this.strokeIndex] === true && s <= EASY_REACH;
+    const nearKey = nearJoin || stroke.keyArcs.some((k) => Math.abs(k - s) <= EASY_REACH);
     return nearKey ? this.halfWidth * EASY_WIDEN : this.halfWidth;
   }
 
-  private finishStroke(): TraceEvent[] {
+  /** `carryOn`: the hand is still down and the next stroke is joined to this one. */
+  private finishStroke(carryOn = false): TraceEvent[] {
     const events: TraceEvent[] = [{ type: 'stroke-done', stroke: this.strokeIndex }];
     this.strokeIndex++;
     this.progress = 0;
@@ -179,6 +189,9 @@ export class Tracer {
     if (this.strokeIndex >= this.strokes.length) {
       this.phase = 'done';
       events.push({ type: 'letter-done' });
+    } else if (carryOn) {
+      this.phase = 'drawing';
+      events.push({ type: 'started', stroke: this.strokeIndex, joined: true });
     } else {
       // The next stroke starts with a new touch on its own start dot.
       this.phase = 'waiting';

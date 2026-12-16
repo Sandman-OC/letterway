@@ -30,3 +30,12 @@ export function saveChecks(checks: Set<string>): void {
     // As above.
   }
 }
+
+/**
+ * The tick for a kind of join, checked on its example pair. Left-handed
+ * letters with forms of their own (o) make the example a different drawing.
+ */
+export function joinCheckKey(example: string, variant: LetterVariant): string {
+  const hand = variant.hand === 'left' && [...example].some(hasLeftHandedForm) ? 'left' : 'right';
+  return `join-${hand}:${example}`;
+}
