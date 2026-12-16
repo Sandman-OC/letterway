@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { devices, expect, test, type Browser, type Page } from '@playwright/test';
 import { join } from 'node:path';
 
 interface Point {
@@ -21,6 +21,27 @@ export async function drag(page: Page, points: Point[]): Promise<void> {
   await page.mouse.down();
   for (const p of rest) await page.mouse.move(p.x, p.y);
   await page.mouse.up();
+}
+
+/** Traces a letter or word on the open trace screen, stroke by stroke, until "Well done". */
+export async function traceLetter(page: Page, strokes: number): Promise<void> {
+  for (let i = 0; i < strokes; i++) {
+    // Two moves per stroke, as a child lifts and carries on; a's stem runs
+    // back over its own way, which one quick drag can short-cut.
+    await traceStroke(page, i, 0.55);
+    const path = await strokePath(page, i);
+    await drag(page, path.slice(Math.round(path.length * 0.55) - 1));
+  }
+  await expect(page.getByRole('status')).toContainText('Well done');
+}
+
+/** A second iPad: a fresh browser profile with storage of its own. */
+export async function newDevice(browser: Browser): Promise<Page> {
+  const { baseURL } = test.info().project.use;
+  const context = await browser.newContext({ ...devices['iPad Pro 11 landscape'], baseURL, locale: 'en-AU' });
+  const page = await context.newPage();
+  await page.goto('/');
+  return page;
 }
 
 export async function traceStroke(page: Page, index: number, upTo = 1): Promise<void> {

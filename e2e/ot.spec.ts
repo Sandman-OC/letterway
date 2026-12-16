@@ -1,21 +1,9 @@
 // Journeys for PLAN.md's OT area: "An OT area behind a PIN: child profiles,
 // picture sets, tasks ... backup and sharing a profile", and "Pictures per
 // letter, per child ... with a shared default set behind it".
-import { devices, expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { addChild, drag, evidence, openOtArea, PICTURES, pressPin, strokePath, traceStroke, openCharacter, goHome } from './helpers.ts';
-
-/** Traces a letter on the open trace screen, stroke by stroke, until "Well done". */
-async function traceLetter(page: Page, strokes: number): Promise<void> {
-  for (let i = 0; i < strokes; i++) {
-    // Two moves per stroke, as a child lifts and carries on; a's stem runs
-    // back over its own way, which one quick drag can short-cut.
-    await traceStroke(page, i, 0.55);
-    const path = await strokePath(page, i);
-    await drag(page, path.slice(Math.round(path.length * 0.55) - 1));
-  }
-  await expect(page.getByRole('status')).toContainText('Well done');
-}
+import { addChild, evidence, newDevice, openOtArea, PICTURES, pressPin, openCharacter, goHome, traceLetter } from './helpers.ts';
 
 const STROKES: Record<string, number> = { a: 1, b: 1, t: 2 };
 
@@ -25,15 +13,6 @@ async function trace(page: Page, char: string, times = 1): Promise<void> {
     if (i > 0) await page.getByRole('button', { name: 'Trace it again' }).click();
     await traceLetter(page, STROKES[char]!);
   }
-}
-
-/** A second iPad: a fresh browser profile with storage of its own. */
-async function newDevice(browser: Browser): Promise<Page> {
-  const { baseURL } = test.info().project.use;
-  const context = await browser.newContext({ ...devices['iPad Pro 11 landscape'], baseURL, locale: 'en-AU' });
-  const page = await context.newPage();
-  await page.goto('/');
-  return page;
 }
 
 test('the OT area is behind a PIN; a wrong PIN keeps it shut and a forgotten one is replaced after a grown-up sum', async ({ page }) => {
