@@ -77,8 +77,8 @@ test("a child's file read back gives the same child, task, settings and picture 
 });
 
 test('a file that is not a backup, or is from a newer app, is refused with a reason the OT can read', () => {
-  assert.throws(() => parseBackup('{"name":"holiday photos"}'), new BackupError('This file is not a backup from Owl Trails.'));
-  assert.throws(() => parseBackup('PK\u0003\u0004'), new BackupError('This file is not a backup from Owl Trails.'));
+  assert.throws(() => parseBackup('{"name":"holiday photos"}'), new BackupError('This file is not a backup from Letterway.'));
+  assert.throws(() => parseBackup('PK\u0003\u0004'), new BackupError('This file is not a backup from Letterway.'));
   const newer = JSON.parse(encodeBackup(everythingBackup([leo], [], [], SAVED)));
   newer.version = 2;
   assert.throws(() => parseBackup(JSON.stringify(newer)), /newer version of the app/);

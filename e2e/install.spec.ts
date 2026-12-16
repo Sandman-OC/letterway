@@ -16,7 +16,7 @@ test('the install guide names the address it is opened from, and its steps bring
 
   const family = await newDevice(browser);
   await family.getByRole('button', { name: 'Install guide' }).click();
-  await expect(family.getByRole('heading', { name: 'Putting Owl Trails on your iPad' })).toBeVisible();
+  await expect(family.getByRole('heading', { name: 'Putting Letterway on your iPad' })).toBeVisible();
   await expect(family.getByTestId('guide-address')).toHaveText(new URL(family.url()).host);
   await evidence(family, 'install-guide');
   const section = family.locator('section', { has: family.getByRole('heading', { name: "Add your child's letters" }) });

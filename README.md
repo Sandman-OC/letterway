@@ -1,4 +1,4 @@
-# Owl Trails
+# Letterway
 
 A free handwriting tracing app for the children an occupational therapist (OT) works with,
 written for the iPad and usable in any modern browser. It is an installable web app: no server,
@@ -158,7 +158,7 @@ Reward games (piece 7):
 
 Release (piece 10):
 
-- The app's name, **Owl Trails**, on the Home Screen icon, the page title, worksheets and backup
+- The app's name, **Letterway**, on the Home Screen icon, the page title, worksheets and backup
   file names. The name lives in `src/app.ts`, `index.html` and `public/manifest.webmanifest`.
 - An **Install guide** under the home screen's grown-ups row, for families: putting the app on the
   Home Screen, bringing in the child's file the OT sent, and keeping it safe. It names the address
@@ -184,13 +184,13 @@ npm run icons        # redraws the app icons from the mascot in src/art/mascot.t
 
 ## Putting a new version online
 
-The app is static files on Cloudflare Pages, in the Pages project `owl-trails`.
+The app is static files on Cloudflare Pages, in the Pages project `letterway`.
 
 1. Run `npm run build`. The app is in `dist`.
 2. Upload it, either way:
-   - in the Cloudflare dashboard: Workers & Pages, the `owl-trails` project, **Create deployment**,
+   - in the Cloudflare dashboard: Workers & Pages, the `letterway` project, **Create deployment**,
      then upload the `dist` folder (or a zip of what is inside it); or
-   - with Cloudflare's command-line tool, signed in: `npx wrangler pages deploy dist --project-name owl-trails`.
+   - with Cloudflare's command-line tool, signed in: `npx wrangler pages deploy dist --project-name letterway`.
 3. Open the address once. The service worker stores the new files, and each installed copy takes
    them the next time it opens with the internet on.
 
