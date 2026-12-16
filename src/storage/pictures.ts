@@ -1,5 +1,6 @@
 import type { PictureRecord } from '../ot/backup.ts';
 import { pictureKey, readPictureKey, type PictureOwner } from '../ot/model.ts';
+import { starColours, starPoints } from '../ui/star.ts';
 import { applyChanges, deleteValue, entries, getValue, setValue } from './db.ts';
 
 /** Pictures are kept as squares this many pixels across. */
@@ -123,7 +124,7 @@ export async function moveFirstBuildPictures(): Promise<void> {
  * The chosen picture cut to a circle with a white rim, so a photo's square
  * corners do not cover the letter's path where stamps sit side by side.
  */
-export async function roundPicture(blob: Blob): Promise<ImageBitmap> {
+async function roundCanvas(blob: Blob): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(blob);
   const canvas = document.createElement('canvas');
   canvas.width = PICTURE_SIZE;
@@ -141,32 +142,37 @@ export async function roundPicture(blob: Blob): Promise<ImageBitmap> {
   ctx.drawImage(bitmap, 0, 0, PICTURE_SIZE, PICTURE_SIZE);
   ctx.restore();
   bitmap.close();
-  return createImageBitmap(canvas);
+  return canvas;
 }
 
-/**
- * The picture used until the OT chooses one: a plain star in a colour per
- * letter, drawn here so no artwork ships that we did not make.
- */
+export async function roundPicture(blob: Blob): Promise<ImageBitmap> {
+  return createImageBitmap(await roundCanvas(blob));
+}
+
+/** The round picture as PNG bytes, as a worksheet prints it. */
+export async function roundPicturePng(blob: Blob): Promise<Uint8Array> {
+  const canvas = await roundCanvas(blob);
+  const png = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not draw the picture'))), 'image/png'),
+  );
+  return new Uint8Array(await png.arrayBuffer());
+}
+
+/** The picture used until the OT chooses one: the letter's star (see star.ts). */
 export function defaultPicture(char: string): Promise<ImageBitmap> {
-  const hues: Record<string, number> = { a: 350, b: 205, t: 140 };
-  const hue = hues[char] ?? 45;
   const canvas = document.createElement('canvas');
   canvas.width = PICTURE_SIZE;
   canvas.height = PICTURE_SIZE;
   const ctx = canvas.getContext('2d')!;
   const c = PICTURE_SIZE / 2;
+  const colours = starColours(char);
   ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? c * 0.95 : c * 0.42;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    ctx.lineTo(c + r * Math.cos(a), c + r * Math.sin(a));
-  }
+  for (const p of starPoints(c, c, c)) ctx.lineTo(p.x, p.y);
   ctx.closePath();
-  ctx.fillStyle = `hsl(${hue} 85% 58%)`;
+  ctx.fillStyle = colours.fill;
   ctx.fill();
   ctx.lineWidth = PICTURE_SIZE * 0.04;
-  ctx.strokeStyle = `hsl(${hue} 70% 32%)`;
+  ctx.strokeStyle = colours.outline;
   ctx.lineJoin = 'round';
   ctx.stroke();
   return createImageBitmap(canvas);

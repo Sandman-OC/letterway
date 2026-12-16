@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { distance, pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
+import type { SampledStroke } from '../engine/geometry.ts';
+import { strokeMarks } from '../letters/marks.ts';
 
 /**
  * A character as the guide's charts draw it: the strokes on writing lines,
@@ -35,6 +36,7 @@ export function StrokeFigure({ strokes, play, label }: { strokes: SampledStroke[
     return () => running.forEach((a) => a.cancel());
   }, [play, strokes]);
 
+  const marks = strokeMarks(strokes);
   const dotR = 0.075;
   return (
     <svg className="stroke-figure" viewBox={`${minX} -2.25 ${width} 3.5`} role="img" aria-label={label}>
@@ -53,51 +55,18 @@ export function StrokeFigure({ strokes, play, label }: { strokes: SampledStroke[
           className="figure-stroke"
         />
       ))}
-      {strokes.map((s, i) => (
+      {marks.map((m, i) => (
         <g key={`marks-${i}`}>
-          {s.length > 0.2 && <Arrow s={s} />}
-          <circle cx={last(s).x} cy={-last(s).y} r={dotR * 0.85} className="end-dot" />
-          <circle cx={s.points[0]!.x} cy={-s.points[0]!.y} r={dotR} className="start-dot" />
-          {strokes.length > 1 && !startsWithEarlier(strokes, i) && (
-            <text x={s.points[0]!.x - 0.12} y={-s.points[0]!.y - 0.1} className="stroke-number" textAnchor="end">
-              {numbersStartingAt(strokes, i)}
+          {m.arrow && <polygon points={m.arrow.map((p) => `${p.x},${-p.y}`).join(' ')} className="figure-arrow" />}
+          <circle cx={m.end.x} cy={-m.end.y} r={dotR * 0.85} className="end-dot" />
+          <circle cx={m.start.x} cy={-m.start.y} r={dotR} className="start-dot" />
+          {m.label && (
+            <text x={m.label.at.x} y={-m.label.at.y} className="stroke-number" textAnchor="end">
+              {m.label.text}
             </text>
           )}
         </g>
       ))}
     </svg>
-  );
-}
-
-const last = (s: SampledStroke): Point => s.points[s.points.length - 1]!;
-
-/** Strokes this close together start from the same dot, as A's two sides and B's stem and bowl do. */
-const SAME_DOT = 0.15;
-const sameStart = (a: SampledStroke, b: SampledStroke) => distance(a.points[0]!, b.points[0]!) < SAME_DOT;
-
-function startsWithEarlier(strokes: SampledStroke[], i: number): boolean {
-  return strokes.slice(0, i).some((s) => sameStart(s, strokes[i]!));
-}
-
-/** One label for every stroke that starts at stroke i's dot, so numbers never sit on top of each other. */
-function numbersStartingAt(strokes: SampledStroke[], i: number): string {
-  return strokes
-    .map((s, j) => (j === i || (j > i && sameStart(s, strokes[i]!)) ? String(j + 1) : ''))
-    .filter(Boolean)
-    .join(', ');
-}
-
-/** An arrowhead a little way along the stroke, pointing the way it is drawn. */
-function Arrow({ s }: { s: SampledStroke }) {
-  const at = Math.min(0.35, s.length * 0.4);
-  const a = pointAt(s, at - 0.04);
-  const b = pointAt(s, at + 0.04);
-  const ang = (Math.atan2(-(b.y - a.y), b.x - a.x) * 180) / Math.PI;
-  return (
-    <path
-      d="M 0.09 0 L -0.07 -0.065 L -0.07 0.065 Z"
-      transform={`translate(${b.x} ${-b.y}) rotate(${ang})`}
-      className="figure-arrow"
-    />
   );
 }
