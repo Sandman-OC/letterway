@@ -14,7 +14,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'bubbles', title: 'Bubbles', hint: 'Pop the bubbles' },
   { id: 'tumble', title: 'Tumble', hint: 'Tilt or push the pictures' },
   { id: 'parade', title: 'Parade', hint: 'Lead the parade with your finger' },
-  { id: 'home-again', title: 'Home again', hint: 'Push the pictures off the letter' },
+  { id: 'home-again', title: 'Home again', hint: 'Push the pictures and watch them spring home' },
 ];
 
 /** The game after `last`, in turn, so a child sees all four before any comes back. */
