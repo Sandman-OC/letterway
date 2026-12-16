@@ -104,8 +104,8 @@ but still needs the Mac and membership for the iPad, and its web build is heavie
   recordings (MediaRecorder) for letters, sounds and words; Web Audio for effects.
 - **Tests:** Node's test runner for the stroke data and tracing rules; Playwright for journeys,
   including WebKit with an iPad screen and touch, as Safari's nearest stand-in on this PC.
-- **Hosting:** a free static host with HTTPS (Cloudflare Pages is the default pick), chosen in the
-  release piece.
+- **Hosting:** Cloudflare Pages, free, over HTTPS at `https://letterway.pages.dev`, chosen in the
+  release piece. The app is named Letterway.
 
 ## How tracing works
 
