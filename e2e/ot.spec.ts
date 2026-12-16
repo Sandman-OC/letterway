@@ -127,7 +127,8 @@ test('the OT sets a task; the child sees only its letters and ticks each off', a
   await addChild(page, 'Ivy');
   await page.getByText('a', { exact: true }).click();
   await page.getByText('t', { exact: true }).click();
-  await page.getByText('2', { exact: true }).click();
+  // The letter list has a numeral 2 too, so the times choice is found in its own group.
+  await page.getByRole('group', { name: 'Times each' }).getByText('2', { exact: true }).click();
   await page.getByRole('button', { name: 'Set task' }).click();
   await expect(page.getByTestId('task-summary')).toHaveText('a t, 2 times each. 0 of 2 done');
   await evidence(page, 'task-set');
