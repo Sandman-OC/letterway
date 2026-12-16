@@ -94,6 +94,22 @@ child chosen**:
 - Saved tracings go in backup files and a child's file, and are deleted with the child or with
   **Clear this history**.
 
+Words (piece 9), opened from **Word lists** in the OT area:
+
+- Word lists the OT makes by typing words or importing a text or CSV file (one word per line, or
+  separated by spaces, commas or semicolons). Words with characters the style has no letter for,
+  such as an apostrophe or hyphen, or longer than 12 letters, are left out with the reason.
+- A recording per word in the OT's own voice, made in the app (Record, Stop, Play, Delete
+  recording). When a child opens the word, the recording plays; without one, the device's voice
+  says the word. Recording needs the app opened from an `https://` address (or this computer).
+- On a child's page, **Word lists** chooses which lists the child traces; with no child chosen,
+  every list shows. The home screen then has a **Words** activity.
+- A word is traced letter by letter with the same rules and settings as a letter, each letter's
+  own Victorian strokes set side by side with even spacing, and each letter's own picture along its
+  trail. Stars and 5 stars mode count per word. Words are traced in the unjoined form for now: the
+  joins between letters are a later piece.
+- Backups carry the word lists and recordings; a child's file carries the lists given to them.
+
 ## Commands
 
 Node 24 or later.
@@ -104,7 +120,9 @@ npm run dev          # live-reloading app on this computer
 npm test             # stroke facts and tracing rules
 npm run typecheck
 npm run test:e2e     # builds, then runs the journeys in WebKit at an iPad's size
-                     # (set E2E_PORT if port 4173 is already in use)
+                     # (set E2E_PORT if port 4173 is already in use); recording a
+                     # word runs in Chromium, as Playwright's WebKit on Windows
+                     # cannot record sound
 npm run icons        # redraws the app icons from scripts/icon.svg
 ```
 

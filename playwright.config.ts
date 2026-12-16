@@ -18,7 +18,21 @@ export default defineConfig({
     locale: 'en-AU',
     timezoneId: 'Australia/Sydney',
   },
-  projects: [{ name: 'ipad-webkit', use: { browserName: 'webkit' } }],
+  projects: [
+    { name: 'ipad-webkit', use: { browserName: 'webkit' }, testIgnore: /recording\.spec\.ts$/ },
+    // Playwright's WebKit on Windows has no MediaRecorder, so recording the
+    // OT's voice runs in Chromium, with its stand-in microphone playing a
+    // test tone into the real MediaRecorder.
+    {
+      name: 'ipad-chromium-recording',
+      testMatch: /recording\.spec\.ts$/,
+      use: {
+        browserName: 'chromium',
+        permissions: ['microphone'],
+        launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+      },
+    },
+  ],
   webServer: {
     command: `npx vite preview --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
