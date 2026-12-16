@@ -16,7 +16,7 @@ const near = (got: { x: number; y: number }, want: { x: number; y: number }) => 
 test("each child's game switch and time limit go with them in a backup file", () => {
   const ivy: Profile = { id: 'civy01', name: 'Ivy', settings: { ...DEFAULT_SETTINGS, games: false, gameTime: 120 }, task: null, progress: {} };
   const leo: Profile = { id: 'cleo02', name: 'Leo', settings: { ...DEFAULT_SETTINGS, gameTime: null }, task: null, progress: {} };
-  const read = parseBackup(encodeBackup(everythingBackup([ivy, leo], [], SAVED)));
+  const read = parseBackup(encodeBackup(everythingBackup([ivy, leo], [], [], SAVED)));
   assert.deepEqual(
     read.profiles.map((p) => [p.name, p.settings.games, p.settings.gameTime]),
     [
@@ -27,7 +27,7 @@ test("each child's game switch and time limit go with them in a backup file", ()
 });
 
 test('a file saved before the games existed gives its children games on, 30 seconds each', () => {
-  const file = JSON.parse(encodeBackup(everythingBackup([{ id: 'cava03', name: 'Ava', settings: DEFAULT_SETTINGS, task: null }], [], SAVED)));
+  const file = JSON.parse(encodeBackup(everythingBackup([{ id: 'cava03', name: 'Ava', settings: DEFAULT_SETTINGS, task: null }], [], [], SAVED)));
   delete file.profiles[0].settings.games;
   delete file.profiles[0].settings.gameTime;
   const [ava] = parseBackup(JSON.stringify(file)).profiles;
