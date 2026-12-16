@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { allAttempts, loadAttempts } from '../storage/attempts.ts';
 import { allPictures } from '../storage/pictures.ts';
 import { restoreBackup } from '../storage/profiles.ts';
 import { backupFileName, BackupError, childBackup, encodeBackup, everythingBackup, parseBackup, type Backup } from './backup.ts';
@@ -33,7 +34,7 @@ export function useSendBackup() {
 }
 
 export function saveChildFile(profile: Profile) {
-  return async () => childBackup(profile, await allPictures(), new Date());
+  return async () => childBackup(profile, await allPictures(), await loadAttempts(profile.id), new Date());
 }
 
 const day = (iso: string) => {
@@ -122,10 +123,10 @@ export function BackupPage({ profiles, onRestored, onBack }: { profiles: Profile
         <section className="ot-panel">
           <h2>Save a backup</h2>
           <p className="hint">
-            One file with every child, their tasks and settings, and all pictures. Keep it in Files or send it to yourself, so nothing is lost if
+            One file with every child, their tasks, settings and saved tracings, and all pictures. Keep it in Files or send it to yourself, so nothing is lost if
             this device's storage is cleared. The PIN is not saved in it.
           </p>
-          <button type="button" className="primary" onClick={() => void saver.make(async () => everythingBackup(profiles, await allPictures(), new Date()))}>
+          <button type="button" className="primary" onClick={() => void saver.make(async () => everythingBackup(profiles, await allPictures(), await allAttempts(), new Date()))}>
             Save everything to a file
           </button>
           {saver.view}

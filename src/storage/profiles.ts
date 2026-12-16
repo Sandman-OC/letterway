@@ -1,6 +1,8 @@
 import { planRestore, type Backup } from '../ot/backup.ts';
 import { pictureKey, type Profile } from '../ot/model.ts';
+import { attemptKey } from '../reports/attempt.ts';
 import { DEFAULT_SETTINGS } from '../settings.ts';
+import { attemptKeys } from './attempts.ts';
 import { applyChanges, getValue, setValue } from './db.ts';
 import { pictureKeys, storedPicture } from './pictures.ts';
 
@@ -49,10 +51,11 @@ export function saveActiveChild(id: string | null): void {
 
 /** Restores a backup in one transaction and returns the children the device now has. */
 export async function restoreBackup(backup: Backup, current: Profile[]): Promise<Profile[]> {
-  const plan = planRestore(backup, current, await pictureKeys());
+  const plan = planRestore(backup, current, [...(await pictureKeys()), ...(await attemptKeys())]);
   await applyChanges([
     ...plan.deleteKeys.map((key) => ({ key, value: undefined })),
     ...plan.pictures.map((p) => ({ key: pictureKey(p.owner, p.char), value: storedPicture(p) })),
+    ...plan.attempts.map((a) => ({ key: attemptKey(a), value: a })),
     { key: PROFILES, value: plan.profiles },
   ]);
   return plan.profiles;

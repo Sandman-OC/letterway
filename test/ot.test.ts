@@ -32,7 +32,7 @@ const pictures: PictureRecord[] = [
 ];
 
 test("a child's file carries their own pictures and, as theirs, the shared ones they see", () => {
-  const backup = childBackup(ivy, pictures, SAVED);
+  const backup = childBackup(ivy, pictures, [], SAVED);
   const byChar = new Map(backup.pictures.map((p) => [p.char, p]));
   assert.equal(backup.pictures.length, 2);
   // Ivy's own a wins over the shared a; t comes from the shared set.
@@ -42,7 +42,7 @@ test("a child's file carries their own pictures and, as theirs, the shared ones 
 });
 
 test("a child's file read back gives the same child, task, settings and picture bytes", () => {
-  const read = parseBackup(encodeBackup(childBackup(ivy, pictures, SAVED)));
+  const read = parseBackup(encodeBackup(childBackup(ivy, pictures, [], SAVED)));
   assert.equal(read.kind, 'child');
   assert.deepEqual(read.profiles, [ivy]);
   assert.deepEqual(
@@ -59,14 +59,14 @@ test("a child's file read back gives the same child, task, settings and picture 
 test('a file that is not a backup, or is from a newer app, is refused with a reason the OT can read', () => {
   assert.throws(() => parseBackup('{"name":"holiday photos"}'), new BackupError('This file is not a letter tracing backup.'));
   assert.throws(() => parseBackup('PK\u0003\u0004'), new BackupError('This file is not a letter tracing backup.'));
-  const newer = JSON.parse(encodeBackup(everythingBackup([leo], [], SAVED)));
+  const newer = JSON.parse(encodeBackup(everythingBackup([leo], [], [], SAVED)));
   newer.version = 2;
   assert.throws(() => parseBackup(JSON.stringify(newer)), /newer version of the app/);
 });
 
 test("restoring a child's file adds them beside the children already on the device", () => {
   const sam: Profile = { ...leo, id: 'csam03', name: 'Sam' };
-  const plan = planRestore(parseBackup(encodeBackup(childBackup(ivy, pictures, SAVED))), [leo, sam], [pictureKey({ child: leo.id }, 'b')]);
+  const plan = planRestore(parseBackup(encodeBackup(childBackup(ivy, pictures, [], SAVED))), [leo, sam], [pictureKey({ child: leo.id }, 'b')]);
   assert.deepEqual(
     plan.profiles.map((p) => p.name),
     ['Leo', 'Sam', 'Ivy'],
@@ -77,7 +77,7 @@ test("restoring a child's file adds them beside the children already on the devi
 test("restoring the same child's file again replaces only that child and their own pictures", () => {
   const older: Profile = { ...ivy, name: 'Ivy B', task: null };
   const keys = [pictureKey('shared', 'a'), pictureKey({ child: ivy.id }, 'a'), pictureKey({ child: ivy.id }, 'b'), pictureKey({ child: leo.id }, 'b')];
-  const plan = planRestore(parseBackup(encodeBackup(childBackup(ivy, pictures, SAVED))), [older, leo], keys);
+  const plan = planRestore(parseBackup(encodeBackup(childBackup(ivy, pictures, [], SAVED))), [older, leo], keys);
   assert.deepEqual(
     plan.profiles.map((p) => [p.name, p.task?.letters ?? null]),
     [
@@ -89,7 +89,7 @@ test("restoring the same child's file again replaces only that child and their o
 });
 
 test('restoring a whole backup replaces every child and every picture', () => {
-  const backup = parseBackup(encodeBackup(everythingBackup([ivy, leo], pictures, SAVED)));
+  const backup = parseBackup(encodeBackup(everythingBackup([ivy, leo], pictures, [], SAVED)));
   const keys = [pictureKey('shared', 'b'), pictureKey({ child: 'cgone9' }, 'a')];
   const plan = planRestore(backup, [{ ...leo, id: 'cgone9', name: 'Ava' }], keys);
   assert.deepEqual(

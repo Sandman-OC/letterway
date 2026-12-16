@@ -1,4 +1,5 @@
 import { readProgress } from '../play/stars.ts';
+import { attemptPrefix, GUEST, readAttempts, type Attempt } from '../reports/attempt.ts';
 import { DEFAULT_SETTINGS, type Settings } from '../settings.ts';
 import { readPictureKey, type PictureOwner, type Profile, type Task } from './model.ts';
 
@@ -20,6 +21,8 @@ export interface Backup {
   savedAt: string;
   profiles: Profile[];
   pictures: PictureRecord[];
+  /** Saved tracings: in a child's file only theirs; in a whole backup, everyone's and no child chosen's. */
+  attempts: Attempt[];
 }
 
 const APP = 'letter-tracing-backup';
@@ -30,8 +33,8 @@ export class BackupError extends Error {}
 const sameOwner = (a: PictureOwner, b: PictureOwner) =>
   a === 'shared' || b === 'shared' ? a === b : a.child === b.child;
 
-export function everythingBackup(profiles: Profile[], pictures: PictureRecord[], savedAt: Date): Backup {
-  return { kind: 'everything', savedAt: savedAt.toISOString(), profiles, pictures };
+export function everythingBackup(profiles: Profile[], pictures: PictureRecord[], attempts: Attempt[], savedAt: Date): Backup {
+  return { kind: 'everything', savedAt: savedAt.toISOString(), profiles, pictures, attempts };
 }
 
 /**
@@ -39,14 +42,20 @@ export function everythingBackup(profiles: Profile[], pictures: PictureRecord[],
  * picture of their own, are written as the child's own, so the child sees the
  * same pictures on a family's iPad without replacing that iPad's shared set.
  */
-export function childBackup(profile: Profile, pictures: PictureRecord[], savedAt: Date): Backup {
+export function childBackup(profile: Profile, pictures: PictureRecord[], attempts: Attempt[], savedAt: Date): Backup {
   const owner: PictureOwner = { child: profile.id };
   const own = pictures.filter((p) => sameOwner(p.owner, owner));
   const ownChars = new Set(own.map((p) => p.char));
   const shared = pictures
     .filter((p) => p.owner === 'shared' && !ownChars.has(p.char))
     .map((p) => ({ ...p, owner }));
-  return { kind: 'child', savedAt: savedAt.toISOString(), profiles: [profile], pictures: [...own, ...shared] };
+  return {
+    kind: 'child',
+    savedAt: savedAt.toISOString(),
+    profiles: [profile],
+    pictures: [...own, ...shared],
+    attempts: attempts.filter((a) => a.owner === profile.id),
+  };
 }
 
 export function backupFileName(backup: Backup): string {
@@ -79,6 +88,7 @@ export function encodeBackup(backup: Backup): string {
     savedAt: backup.savedAt,
     profiles: backup.profiles,
     pictures: backup.pictures.map((p) => ({ owner: p.owner, char: p.char, type: p.type, data: toBase64(p.bytes) })),
+    attempts: backup.attempts,
   });
 }
 
@@ -167,14 +177,18 @@ export function parseBackup(text: string): Backup {
     }
     return { owner: readOwner(p.owner, ids), char: p.char, type: p.type, bytes };
   });
-  return { kind, savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '', profiles, pictures };
+  // Files saved before reports existed have no attempts.
+  const owners = kind === 'everything' ? new Set([...ids, GUEST]) : ids;
+  const attempts = readAttempts(raw.attempts, owners);
+  return { kind, savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '', profiles, pictures, attempts };
 }
 
 export interface RestorePlan {
   /** The full list of children after the restore. */
   profiles: Profile[];
   pictures: PictureRecord[];
-  /** Picture keys to delete before the file's pictures are written. */
+  attempts: Attempt[];
+  /** Picture and attempt keys to delete before the file's are written. */
   deleteKeys: string[];
 }
 
@@ -184,16 +198,18 @@ export interface RestorePlan {
  * picture. A child's file adds that child, or replaces the same child
  * brought back from an earlier file, and leaves everyone else alone.
  */
-export function planRestore(backup: Backup, current: Profile[], pictureKeys: string[]): RestorePlan {
+export function planRestore(backup: Backup, current: Profile[], keys: string[]): RestorePlan {
+  const { pictures, attempts } = backup;
   if (backup.kind === 'everything') {
-    return { profiles: backup.profiles, pictures: backup.pictures, deleteKeys: pictureKeys.filter((k) => readPictureKey(k)) };
+    return { profiles: backup.profiles, pictures, attempts, deleteKeys: keys.filter((k) => readPictureKey(k) || k.startsWith('attempt:')) };
   }
   const child = backup.profiles[0]!;
   const at = current.findIndex((p) => p.id === child.id);
   const profiles = at === -1 ? [...current, child] : current.map((p, i) => (i === at ? child : p));
-  const deleteKeys = pictureKeys.filter((k) => {
+  const deleteKeys = keys.filter((k) => {
+    if (k.startsWith(attemptPrefix(child.id))) return true;
     const read = readPictureKey(k);
     return read !== null && read.owner !== 'shared' && read.owner.child === child.id;
   });
-  return { profiles, pictures: backup.pictures, deleteKeys };
+  return { profiles, pictures, attempts, deleteKeys };
 }
