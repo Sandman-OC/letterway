@@ -76,11 +76,12 @@ export async function evidence(page: Page, name: string): Promise<void> {
   if (!dir) return;
   await afterDraw(page);
   // A picture taken mid-animation (the finish panel's mascot pops in) shows it half drawn.
+  // A reward game's time bar runs for the whole game, so waiting on it would end the game.
   await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity && (a as CSSAnimation).animationName !== 'game-clock')
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
