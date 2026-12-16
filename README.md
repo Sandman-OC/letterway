@@ -21,7 +21,7 @@ The tracing engine and app shell (piece 1 of the plan) and the Victorian letters
   pass its key points in order, and finish at the red end dot. Going off the path does what is
   chosen: stay where they are, go back to the last key point, or go back to the start. The dot on
   i and j is placed with a tap.
-- Path width (wide, medium, thin) and trail (pictures or a pencil line).
+- Path width (wide, medium, thin) and trail (pictures, stickers or a pencil line).
 - The chosen picture for each letter, repeated along the trail and kept on the device.
 - **Check the letters**, under the home screen's grown-ups row: the OT's check screen. Each character plays its strokes in order beside
   its row of the facts document, and her tick stays on the device. **Print check sheet** prints
@@ -123,6 +123,23 @@ Joined writing (piece 11), with **Joined** chosen under Letter form:
   on an example pair beside the facts document's words, with a tick that covers every pair joined
   that way. The printed check sheet includes them.
 
+Art, voice and sound (piece 8):
+
+- An owl mascot holding a pencil, on the home screen, cheering on the finish panel, and as the
+  app icon. All art is drawn in code; no artwork ships that was not made for the app.
+- A **Stickers** trail with four sticker sets: stars, hearts, flowers and sea creatures, stamped in
+  turn along the trail with a slight tilt.
+- The demo hand holds a pencil on the stroke, in a skin tone chosen under **Demo hand**.
+- **Voice recordings** in the OT area: the OT records their own voice saying each character's name,
+  and each letter's sound. A recording plays in place of the device's voice. **Say** in the tracing
+  settings chooses a letter's name or its sound; a letter with no sound recorded says its name.
+  Recordings stay on the device and travel in backup files and children's files (a child's file
+  adds only the recordings the other device lacks). Recording needs the app opened from an `https://` address (or this computer).
+- Sound effects made with Web Audio: a pop as a stroke starts, a chime at each end dot, a rising
+  tune for a finished character, and a soft falling sound when the finger leaves the path. **Sound
+  effects** and **Sound when going off the path** switch them off. Sounds start after the first
+  touch, as iPadOS asks.
+
 ## Commands
 
 Node 24 or later.
@@ -133,10 +150,10 @@ npm run dev          # live-reloading app on this computer
 npm test             # stroke facts and tracing rules
 npm run typecheck
 npm run test:e2e     # builds, then runs the journeys in WebKit at an iPad's size
-                     # (set E2E_PORT if port 4173 is already in use); recording a
-                     # word runs in Chromium, as Playwright's WebKit on Windows
-                     # cannot record sound
-npm run icons        # redraws the app icons from scripts/icon.svg
+                     # (set E2E_PORT if port 4173 is already in use); recording,
+                     # voice and sound journeys run in Chromium, as Playwright's
+                     # WebKit on Windows has no audio and cannot record sound
+npm run icons        # redraws the app icons from the mascot in src/art/mascot.ts
 ```
 
 ## Trying it on an iPad
