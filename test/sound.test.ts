@@ -31,6 +31,8 @@ test('tracing milestones play effects; dragging along the path and a missed star
   assert.equal(effectFor({ type: 'progress', stroke: 0, progress: 0.4 }, on), null);
   assert.equal(effectFor({ type: 'missed' }, on), null);
   assert.equal(effectFor({ type: 'resumed', stroke: 0 }, on), null);
+  // Joined writing carries straight on into the next letter, so no new start sound plays there.
+  assert.equal(effectFor({ type: 'started', stroke: 2, joined: true }, on), null);
 });
 
 test('the off-path sound has its own switch, apart from the other effects', () => {

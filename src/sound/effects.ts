@@ -15,7 +15,8 @@ export function effectFor(event: TraceEvent, settings: Pick<Settings, 'effects' 
   if (!settings.effects) return null;
   switch (event.type) {
     case 'started':
-      return 'start';
+      // The start sound marks the pen going down; a joined stroke carries on without lifting.
+      return event.joined ? null : 'start';
     case 'stroke-done':
       return 'stroke';
     case 'letter-done':
