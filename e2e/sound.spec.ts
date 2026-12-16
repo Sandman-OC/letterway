@@ -27,7 +27,7 @@ async function recordClip(page: Page, char: string, kind: 'Name' | 'Sound'): Pro
   await expect(slot.getByRole('button', { name: 'Play' })).toBeVisible();
 }
 
-test("the OT records a's name and sound; a plays her recording as it opens, b with none says its name", async ({ page }) => {
+test("the OT records a's name and sound; a plays that recording as it opens, b with none says its name", async ({ page }) => {
   await recordSpeech(page);
   await recordSounds(page);
   await page.goto('/');

@@ -5,6 +5,7 @@ import { clipKey, type ClipKind } from '../sound/clips.ts';
 import { forgetClip, playRecording } from '../sound/voice.ts';
 import { allClips, deleteClip, loadClip, saveClip } from '../storage/clips.ts';
 import { LetterGlyph } from '../ui/LetterGlyph.tsx';
+import { recordingUnavailable, startRecording, type Recording } from '../words/audio.ts';
 
 type Group = 'lower' | 'capital' | 'numeral' | 'shape';
 
@@ -17,15 +18,6 @@ const GROUPS: { id: Group; title: string; chars: readonly { char: string; name: 
 
 /** A recording longer than this stops by itself, in case Stop is forgotten. */
 const LONGEST_MS = 5000;
-
-/** The first kind of audio this browser records: AAC in an MP4 on the iPad, Opus in WebM elsewhere. */
-function recordingType(): string | undefined {
-  return ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t));
-}
-
-function canRecord(): boolean {
-  return typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
-}
 
 interface Taking {
   key: string;
@@ -50,38 +42,30 @@ export function RecordingsPage({ onBack }: { onBack: () => void }) {
 
   const record = async (kind: ClipKind, char: string) => {
     setMessage(null);
-    let stream: MediaStream;
+    let recording: Recording;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recording = await startRecording();
     } catch {
       setMessage('The microphone could not be used. Allow it for this app in Settings, then try again.');
       return;
     }
-    const type = recordingType();
-    const recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-    const chunks: Blob[] = [];
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) chunks.push(e.data);
-    };
-    const key = clipKey(kind, char);
     let timer = 0;
+    let stopped = false;
+    // Stop can come from the button, the time limit or leaving the page; the recorder stops once.
     const stop = () => {
+      if (stopped) return;
+      stopped = true;
       window.clearTimeout(timer);
-      if (recorder.state !== 'inactive') recorder.stop();
-    };
-    recorder.onstop = () => {
-      for (const t of stream.getTracks()) t.stop();
       setTaking(null);
-      const clip = new Blob(chunks, { type: recorder.mimeType || type || 'audio/mp4' });
-      if (clip.size === 0) return;
-      void saveClip(kind, char, clip).then(() => {
+      void recording.stop().then(async (clip) => {
+        if (clip.size === 0) return;
+        await saveClip(kind, char, clip);
         forgetClip(kind, char);
-        return refresh();
+        await refresh();
       });
     };
-    recorder.start();
     timer = window.setTimeout(stop, LONGEST_MS);
-    setTaking({ key, stop });
+    setTaking({ key: clipKey(kind, char), stop });
   };
 
   const play = async (kind: ClipKind, char: string) => {
@@ -95,6 +79,7 @@ export function RecordingsPage({ onBack }: { onBack: () => void }) {
     await refresh();
   };
 
+  const unavailable = recordingUnavailable();
   const current = GROUPS.find((g) => g.id === group)!;
   const kinds: ClipKind[] = group === 'lower' || group === 'capital' ? ['name', 'sound'] : ['name'];
   const label = (kind: ClipKind, name: string) => (kind === 'name' ? `${name}'s name` : `${name}'s sound`);
@@ -113,9 +98,9 @@ export function RecordingsPage({ onBack }: { onBack: () => void }) {
           character opens. Under Say in the tracing settings, choose whether a letter says its name or its sound; a letter with no sound recorded
           says its name. Recordings stay on this device and go into backup files.
         </p>
-        {!canRecord() && (
+        {unavailable && (
           <p className="ot-status pin-error" role="alert">
-            This browser cannot record here. Recording needs the app's secure (https) address, or a newer browser.
+            {unavailable}
           </p>
         )}
         {message && (
@@ -150,7 +135,7 @@ export function RecordingsPage({ onBack }: { onBack: () => void }) {
                         ● Stop
                       </button>
                     ) : (
-                      <button type="button" disabled={!!taking || !canRecord()} onClick={() => void record(kind, char)}>
+                      <button type="button" disabled={!!taking || !!unavailable} onClick={() => void record(kind, char)}>
                         Record
                       </button>
                     )}
