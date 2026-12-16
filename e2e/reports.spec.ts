@@ -3,7 +3,7 @@
 // child's profile, pictures and history".
 import { devices, expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { addChild, drag, evidence, openCharacter, openOtArea, strokePath, traceStroke } from './helpers.ts';
+import { addChild, drag, evidence, gamesOff, openCharacter, openOtArea, strokePath, traceStroke } from './helpers.ts';
 
 /**
  * Traces t as a child might: first a touch that misses the start dot, then
@@ -36,6 +36,7 @@ test('every tracing is saved, finished or not, and the report replays it with a 
   await page.goto('/');
   await openOtArea(page);
   await addChild(page, 'Ivy');
+  await gamesOff(page);
   await page.getByRole('button', { name: 'Start tracing as Ivy' }).click();
 
   await traceT(page);
@@ -99,6 +100,7 @@ test("a child's file carries their saved tracings to another device's report", a
   await page.goto('/');
   await openOtArea(page);
   await addChild(page, 'Leo');
+  await gamesOff(page);
   await page.getByRole('button', { name: 'Start tracing as Leo' }).click();
   await traceT(page);
 

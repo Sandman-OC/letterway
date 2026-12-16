@@ -3,7 +3,7 @@
 // words-recording.spec.ts.
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { addChild, chooseSetting, drag, evidence, openOtArea, recordSpeech, spoken, strokePath, traceLetter } from './helpers.ts';
+import { addChild, chooseSetting, gamesOff, drag, evidence, openOtArea, recordSpeech, spoken, strokePath, traceLetter } from './helpers.ts';
 
 const WORD_FILE = join(import.meta.dirname, 'fixtures', 'words.csv');
 
@@ -36,6 +36,7 @@ test('the OT types one word list and imports another; a child given one traces i
   await page.getByRole('button', { name: 'Back' }).click();
 
   await addChild(page, 'Ivy');
+  await gamesOff(page);
   await page.getByRole('group', { name: 'Lists Ivy traces' }).getByText('Animals').click();
   await evidence(page, 'words-child-lists');
   await page.getByRole('button', { name: 'Start tracing as Ivy' }).click();
