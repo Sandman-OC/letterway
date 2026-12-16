@@ -647,6 +647,7 @@ button.link {
 .ot-panel > button,
 .ot-panel > .bar-button {
   align-self: flex-start;
+}
 
 /* Letter check */
 
@@ -789,12 +790,12 @@ button.link {
   display: none;
 }
 
-@media print {
-  @page {
-    size: A4;
-    margin: 12mm;
-  }
+@page {
+  size: A4;
+  margin: 12mm;
+}
 
+@media print {
   html,
   body,
   #root,
