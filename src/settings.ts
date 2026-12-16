@@ -11,6 +11,9 @@ export type LetterSize = 'big' | 'medium' | 'small';
 export type DemoSpeed = 'slow' | 'normal' | 'fast';
 /** Normal tracing, or "5 stars": five tracings in a row, each harder (see play/fiveStars.ts). */
 export type PlayMode = 'normal' | 'five-stars';
+/** How long a reward game lasts, in seconds; null plays until the child taps All done. */
+export type GameTime = 15 | 30 | 60 | 120 | null;
+export const GAME_TIMES: readonly GameTime[] = [15, 30, 60, 120, null];
 
 export interface Settings {
   pathWidth: PathWidth;
@@ -39,6 +42,9 @@ export interface Settings {
   mode: PlayMode;
   /** The settings panel asks for the OT PIN before it opens. */
   locked: boolean;
+  /** A reward game plays after each finished tracing. Set in the OT area only. */
+  games: boolean;
+  gameTime: GameTime;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -60,6 +66,8 @@ export const DEFAULT_SETTINGS: Settings = {
   offPathSound: true,
   mode: 'normal',
   locked: false,
+  games: true,
+  gameTime: 30,
 };
 
 const KEY = 'settings';

@@ -1,6 +1,6 @@
 import { readProgress } from '../play/stars.ts';
 import { attemptPrefix, GUEST, readAttempts, type Attempt } from '../reports/attempt.ts';
-import { DEFAULT_SETTINGS, type Settings } from '../settings.ts';
+import { DEFAULT_SETTINGS, GAME_TIMES, type GameTime, type Settings } from '../settings.ts';
 import { clipKey, readClipKey, type ClipRecord } from '../sound/clips.ts';
 import { listsFor, readRecordingKey, type WordList } from '../words/model.ts';
 import { readPictureKey, type PictureOwner, type Profile, type Task } from './model.ts';
@@ -165,6 +165,8 @@ function readSettings(raw: unknown): Settings {
     offPathSound: flag(s.offPathSound, DEFAULT_SETTINGS.offPathSound),
     mode: pick(s.mode, ['normal', 'five-stars'], DEFAULT_SETTINGS.mode),
     locked: flag(s.locked, DEFAULT_SETTINGS.locked),
+    games: flag(s.games, DEFAULT_SETTINGS.games),
+    gameTime: GAME_TIMES.includes(s.gameTime as GameTime) ? (s.gameTime as GameTime) : DEFAULT_SETTINGS.gameTime,
   };
 }
 

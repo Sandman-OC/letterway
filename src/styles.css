@@ -1491,4 +1491,70 @@ button.link {
   .recording-live {
     animation: none;
   }
+
+/* Reward games */
+
+.reward-game {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+
+.game-bar {
+  gap: 16px;
+}
+
+.game-hint {
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+
+.game-score {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.game-clock {
+  height: 8px;
+  background: var(--line);
+}
+
+.game-clock-fill {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  animation-name: game-clock;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes game-clock {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.game-host {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.game-canvas {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.game-failed {
+  padding: 24px;
+  color: var(--muted);
 }

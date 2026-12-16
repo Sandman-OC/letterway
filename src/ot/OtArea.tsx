@@ -4,6 +4,7 @@ import { GUEST } from '../reports/attempt.ts';
 import { ReportPage } from '../reports/ReportPage.tsx';
 import { clearAttempts } from '../storage/attempts.ts';
 import { clearChildPictures } from '../storage/pictures.ts';
+import { GameSettings } from '../games/GameSettings.tsx';
 import { SettingsPanel } from '../ui/SettingsPanel.tsx';
 import { BackupPage } from './Backup.tsx';
 import { ChildPage } from './ChildPage.tsx';
@@ -182,6 +183,10 @@ export function OtArea({ profiles, active, guestSettings, onGuestSettings, onPro
           <button type="button" onClick={() => setPage({ name: 'report', owner: GUEST, back: { name: 'children' } })}>
             Report for tracing with no child chosen
           </button>
+        </section>
+        <section className="ot-panel">
+          <h2>Reward games with no child chosen</h2>
+          <GameSettings settings={guestSettings} onChange={onGuestSettings} />
         </section>
         <section className="ot-panel">
           <h2>Pictures, words, voice, worksheets and files</h2>

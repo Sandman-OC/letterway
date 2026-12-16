@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { VICTORIAN_LETTERS } from '../letters/victorian.ts';
+import { GameSettings } from '../games/GameSettings.tsx';
 import { SettingsPanel } from '../ui/SettingsPanel.tsx';
 import { saveChildFile, useSendBackup } from './Backup.tsx';
 import type { WordList } from '../words/model.ts';
@@ -141,6 +142,10 @@ export function ChildPage({ profile, wordLists, tracing, onChange, onTraceAs, on
         <section className="ot-panel">
           <h2>Tracing settings</h2>
           <SettingsPanel settings={profile.settings} onChange={(settings) => onChange({ ...profile, settings })} showLock />
+        </section>
+        <section className="ot-panel">
+          <h2>Reward games</h2>
+          <GameSettings settings={profile.settings} onChange={(settings) => onChange({ ...profile, settings })} />
         </section>
         <section className="ot-panel">
           <h2>Pictures, worksheets and file</h2>

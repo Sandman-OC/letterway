@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { takeNextGame, type GameInfo } from '../games/games.ts';
+import { RewardGame } from '../games/RewardGame.tsx';
 import { findCharacter } from '../letters/shapes.ts';
 import { STAR_COUNT, tracingRule, type Finish, type StarRecord, type StepRule } from '../play/stars.ts';
 import { GUEST, newAttemptId, type Attempt, type AttemptRecorder } from '../reports/attempt.ts';
@@ -35,6 +37,9 @@ interface Props {
   onFinished: (char: string) => Finish;
   onSettings: (s: Settings) => void;
 }
+
+/** How long the finished letter and its star show before the reward game. */
+const GAME_DELAY_MS = 900;
 
 export function Stars({ earned, label }: { earned: number; label: string }) {
   return (
@@ -96,6 +101,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   const [done, setDone] = useState<Finish | null>(null);
   const [demo, setDemo] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [game, setGame] = useState<GameInfo | null>(null);
   // The demo plays when a character opens, and at the start of a 5 stars run.
   const autoDemo = useRef(!fiveStars || stars.step === 0);
   const rule = tracingRule(settings, fiveStars ? step : null);
@@ -146,6 +152,15 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       if (window.__traceView === v) window.__traceView = undefined;
     };
   }, [picture, stickers, letter, settings, rule.pathWidth, rule.guide, char, round, child, step]);
+
+  // A whole tracing earns a game, after a moment to see the star. In 5 stars
+  // mode that is the fifth star; a game after every star would bury the
+  // tracing under five games.
+  useEffect(() => {
+    if (!done?.complete || !settings.games) return;
+    const timer = setTimeout(() => setGame(takeNextGame()), GAME_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [done]);
 
   const showMe = () => {
     setDemo(true);
@@ -220,6 +235,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
           </button>
         </div>
       )}
+      {game && <RewardGame game={game} letter={letter} pictureChars={pictureChars} child={child} time={settings.gameTime} onClose={() => setGame(null)} />}
       {sheet && <SettingsSheet settings={settings} onChange={onSettings} onClose={() => setSheet(false)} />}
     </div>
   );
