@@ -96,7 +96,6 @@ test('5 stars: five tracings in a row, each harder, a star for each', async ({ p
       // Nothing shows where to start until a touch misses it.
       expect(await baseColour(page, path[0]!)).toEqual(PAPER);
       await page.mouse.click(middle.x + 200, middle.y);
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       expect(await baseColour(page, path[0]!)).not.toEqual(PAPER);
     }
     await evidence(page, `five-stars-step-${step}`);

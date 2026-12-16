@@ -28,8 +28,18 @@ export async function traceStroke(page: Page, index: number, upTo = 1): Promise<
   await drag(page, path.slice(0, Math.max(2, Math.round(path.length * upTo))));
 }
 
+/**
+ * Waits until the surface has drawn what the page last did to it. The canvases
+ * draw on the next animation frame, and a quick drag can end before one has
+ * passed, so every read of the surface waits for two frames first.
+ */
+export async function afterDraw(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
 /** How many pixels of the trail layer have anything drawn on them. */
-export function trailPixels(page: Page): Promise<number> {
+export async function trailPixels(page: Page): Promise<number> {
+  await afterDraw(page);
   return page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('canvas.trace-trail')!;
     const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
@@ -43,8 +53,7 @@ export function trailPixels(page: Page): Promise<number> {
 export async function evidence(page: Page, name: string): Promise<void> {
   const dir = process.env.E2E_EVIDENCE_DIR;
   if (!dir) return;
-  // The canvases draw on the next animation frame; let two pass first.
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await afterDraw(page);
   await page.screenshot({ path: join(dir, `${name}.png`) });
 }
 
@@ -120,7 +129,8 @@ export async function chooseSetting(page: Page, legend: string, option: string):
 }
 
 /** The alpha of one layer's pixel under page point `p`: 0 where nothing is drawn. */
-export function layerAlpha(page: Page, layer: 'base' | 'trail', p: Point): Promise<number> {
+export async function layerAlpha(page: Page, layer: 'base' | 'trail', p: Point): Promise<number> {
+  await afterDraw(page);
   return page.evaluate(
     ({ layer, p }) => {
       const c = document.querySelector<HTMLCanvasElement>(`canvas.trace-${layer}`)!;
@@ -133,7 +143,8 @@ export function layerAlpha(page: Page, layer: 'base' | 'trail', p: Point): Promi
 }
 
 /** The colour of the base layer under page point `p`, as [r, g, b]. */
-export function baseColour(page: Page, p: Point): Promise<number[]> {
+export async function baseColour(page: Page, p: Point): Promise<number[]> {
+  await afterDraw(page);
   return page.evaluate((p) => {
     const c = document.querySelector<HTMLCanvasElement>('canvas.trace-base')!;
     const r = c.getBoundingClientRect();
