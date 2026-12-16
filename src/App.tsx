@@ -243,7 +243,7 @@ function LetterTile(props: {
   return (
     <button
       type="button"
-      className={finished ? 'letter-tile letter-tile-done' : 'letter-tile'}
+      className={['letter-tile', finished && 'letter-tile-done', stars !== null && 'letter-tile-stars'].filter(Boolean).join(' ')}
       onClick={onOpen}
       aria-label={task ? `Trace ${name}, ${done} of ${task.times} done` : `Trace ${name}`}
     >

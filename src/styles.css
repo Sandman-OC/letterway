@@ -972,6 +972,12 @@ button.link {
   line-height: 1;
 }
 
+/* The star row gets its own strip below the glyph, clear of g, j, p and q's descenders. */
+.letter-tile-stars {
+  height: 180px;
+  padding-bottom: 34px;
+}
+
 .letter-tile .stars {
   position: absolute;
   left: 50%;
