@@ -22,6 +22,10 @@ test('joined a starts on the baseline and finishes at its exit', async ({ page }
   await page.getByText('Joined', { exact: true }).click();
   await page.getByRole('button', { name: 'Trace a' }).click();
   await evidence(page, 'a-joined-before');
+  // Unjoined a first moves left over its top; joined a first rises up and to the right.
+  const path = await strokePath(page, 0);
+  expect(path[3]!.x).toBeGreaterThan(path[0]!.x);
+  expect(path[3]!.y).toBeLessThan(path[0]!.y);
   await traceStroke(page, 0);
   await expect(page.getByRole('status')).toContainText('Well done');
   await evidence(page, 'a-joined-done');
