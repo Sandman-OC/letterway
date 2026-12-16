@@ -23,12 +23,34 @@ The tracing engine and app shell (piece 1 of the plan) and the Victorian letters
   i and j is placed with a tap.
 - Path width (wide, medium, thin) and trail (pictures or a pencil line).
 - The chosen picture for each letter, repeated along the trail and kept on the device.
-- **Check the letters**: the OT's check screen. Each character plays its strokes in order beside
+- **Check the letters**, under the home screen's grown-ups row: the OT's check screen. Each character plays its strokes in order beside
   its row of the facts document, and her tick stays on the device. **Print check sheet** prints
   the same characters on A4 with a box to tick.
-- The **Pencil speed check**: scribble or trace with a finger or Apple Pencil and read how long one
+- The **Pencil speed check**, under the home screen's grown-ups row: scribble or trace with a finger or Apple Pencil and read how long one
   input event takes to handle (budget 2 ms) and how long input takes to reach the screen.
 - Offline use after the first visit, through a service worker, when served over https.
+
+The child tracing flow (piece 3):
+
+- A home screen with four activities: **Shapes**, **Lower case**, **Capitals** and **Numerals**.
+  Each opens a picker of its characters, showing how often each has been traced or, in 5 stars
+  mode, its stars.
+- **Pre-writing shapes**: lines down and across, slants, a circle, a cross, a square, an x, a
+  triangle, a zigzag, waves, bridges, cups, loops and a spiral, traced with the same rules as
+  letters. Round shapes go anticlockwise like c, a, d and o.
+- The trace screen says the letter's name (a device voice, Australian English where installed)
+  and a hand shows the strokes in order before the child starts. **Show me** plays it again, a
+  touch stops it, and the name button says it again. The hand is drawn for the side the child
+  writes with.
+- A star for each finished tracing, then **Next**, **Trace it again** or **Choose another**.
+- **5 stars** mode: five tracings of the same character in a row, each harder than the last:
+  wide path with the model, medium, thin, the start dot only, then nothing until a touch misses
+  the start. A run left part way carries on at the next star.
+- The rest of the tracing settings: letter size, easier key points (a wider band around each key
+  point), draw only on the model (the trail lies on the model, or follows the finger), show the
+  model, demo speed and saying letter names. The gear on the home and trace screens opens them.
+  The OT can lock them, per child or for tracing with no child chosen; the gear then asks for
+  the OT's PIN.
 
 The OT area (piece 4), opened from **OT area** on the home screen:
 

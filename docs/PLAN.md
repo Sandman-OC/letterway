@@ -129,7 +129,9 @@ guide lines (baseline, body top, ascender top, descender bottom) and the style's
 The OT's settings per child: size, path width (wide, medium, thin), trail (pictures, stickers or
 pencil), off-path rule, easier key points, draw only on the model, show the model, demo speed,
 left-handed formations, and the five-step "5 stars" mode (wide path with model, medium, thin,
-start dots only, model hidden). The child's settings panel can be locked.
+start dots only, model hidden; the last two keep the medium path). In 5 stars mode a task's tracing
+counts only when all five stars are earned. The child's settings panel can be locked with the
+OT's PIN.
 
 Performance budget: handling one pointer event takes under 2 ms on the slowest iPad in use, the
 trail is drawn in the next frame, and attempts are saved after a character finishes, never while
