@@ -5,6 +5,7 @@ import { ChildPage } from './ChildPage.tsx';
 import { describeTask, newProfile, type PictureOwner, type Profile } from './model.ts';
 import { PictureSet } from './PictureSet.tsx';
 import { PinGate } from './PinGate.tsx';
+import { WorksheetPage } from '../worksheets/WorksheetPage.tsx';
 
 type Page =
   | { name: 'locked' }
@@ -12,6 +13,7 @@ type Page =
   | { name: 'child'; id: string }
   | { name: 'pictures'; owner: PictureOwner; back: Page }
   | { name: 'backup' }
+  | { name: 'worksheets'; child: string | null; back: Page }
   | { name: 'change-pin' };
 
 interface Props {
@@ -44,6 +46,10 @@ export function OtArea({ profiles, active, onProfiles, onActive, onClose }: Prop
     return <PictureSet owner={page.owner} title={child ? `${child.name}'s pictures` : 'Shared pictures'} onBack={() => setPage(page.back)} />;
   }
 
+  if (page.name === 'worksheets') {
+    return <WorksheetPage profiles={profiles} initialChild={page.child} onBack={() => setPage(page.back)} />;
+  }
+
   if (page.name === 'backup') {
     return <BackupPage profiles={profiles} onRestored={onProfiles} onBack={() => setPage({ name: 'children' })} />;
   }
@@ -61,6 +67,7 @@ export function OtArea({ profiles, active, onProfiles, onActive, onClose }: Prop
           onClose();
         }}
         onPictures={() => setPage({ name: 'pictures', owner: { child: profile.id }, back: page })}
+        onWorksheets={() => setPage({ name: 'worksheets', child: profile.id, back: page })}
         onDelete={() => {
           if (active === profile.id) onActive(null);
           onProfiles(profiles.filter((p) => p.id !== profile.id));
@@ -128,10 +135,13 @@ export function OtArea({ profiles, active, onProfiles, onActive, onClose }: Prop
           </form>
         </section>
         <section className="ot-panel">
-          <h2>Pictures and files</h2>
+          <h2>Pictures, worksheets and files</h2>
           <div className="row">
             <button type="button" onClick={() => setPage({ name: 'pictures', owner: 'shared', back: { name: 'children' } })}>
               Shared pictures
+            </button>
+            <button type="button" onClick={() => setPage({ name: 'worksheets', child: null, back: { name: 'children' } })}>
+              Worksheets
             </button>
             <button type="button" onClick={() => setPage({ name: 'backup' })}>
               Backup and sharing

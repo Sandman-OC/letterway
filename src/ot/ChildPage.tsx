@@ -10,6 +10,7 @@ interface Props {
   onChange: (p: Profile) => void;
   onTraceAs: () => void;
   onPictures: () => void;
+  onWorksheets: () => void;
   onDelete: () => void;
   onBack: () => void;
 }
@@ -67,7 +68,7 @@ function TaskEditor({ profile, onChange }: { profile: Profile; onChange: (p: Pro
   );
 }
 
-export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, onDelete, onBack }: Props) {
+export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, onWorksheets, onDelete, onBack }: Props) {
   const [name, setName] = useState(profile.name);
   const [deleting, setDeleting] = useState(false);
   const saver = useSendBackup();
@@ -106,10 +107,13 @@ export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, o
           <SettingsPanel settings={profile.settings} onChange={(settings) => onChange({ ...profile, settings })} />
         </section>
         <section className="ot-panel">
-          <h2>Pictures and file</h2>
+          <h2>Pictures, worksheets and file</h2>
           <div className="row">
             <button type="button" onClick={onPictures}>
               {profile.name}'s pictures
+            </button>
+            <button type="button" onClick={onWorksheets}>
+              Worksheet for {profile.name}
             </button>
             <button type="button" onClick={() => void saver.make(saveChildFile(profile))}>
               Save this child's file

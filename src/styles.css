@@ -786,6 +786,22 @@ button.link {
   stroke-width: 0.05;
 }
 
+.sheet-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.sheet-page {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 595.28 / 841.89;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  background: #ffffff;
+}
+
 .check-sheet {
   display: none;
 }

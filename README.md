@@ -46,6 +46,17 @@ The OT area (piece 4), opened from **OT area** on the home screen:
   browser can share files, and to Downloads elsewhere. Restoring a whole backup replaces everything;
   a child's file adds that child, or replaces the same child. The PIN is never written to a file.
 
+Worksheets (piece 6), opened from **Worksheets** in the OT area or **Worksheet for** a child:
+
+- A4 PDF worksheets drawn from the same stroke data the children trace. Each chosen character has
+  a model with green start dots, red end dots, arrows and stroke numbers, a row of dashed copies to
+  trace, and a row of start dots to write from.
+- For a child, the sheet carries their name, their letter form and hand, and the picture they see
+  for each letter (their own, else the shared one, else a star). Pictures can be left off.
+- Unjoined or joined, right- or left-handed, and large lines (3 letters a page) or small (5).
+- The pages are previewed on screen. **Share or print the PDF** opens the iPad's share sheet
+  (Print, Save to Files, Mail, AirDrop), and downloads the file elsewhere.
+
 ## Commands
 
 Node 24 or later.
