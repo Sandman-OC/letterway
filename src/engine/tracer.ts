@@ -15,6 +15,8 @@ export type OffPathRule = 'stay' | 'last-key' | 'start';
 export interface TraceOptions {
   pathWidth: PathWidth;
   offPath: OffPathRule;
+  /** "Easier key points": corners and the end dot accept a looser line. */
+  easyKeys?: boolean;
 }
 
 /** Half the path band's width, in body units. */
@@ -35,6 +37,14 @@ export const LOOK_AHEAD = 0.3;
 const LOOK_BACK = 0.05;
 /** Progress this close to the end counts as reaching the red end dot. */
 const END_TOLERANCE = 0.03;
+/**
+ * With easier key points: within this arc length of a key point the band is
+ * EASY_WIDEN times as wide, so a corner can be rounded off, and the end dot
+ * counts as reached from EASY_END_TOLERANCE away.
+ */
+export const EASY_REACH = 0.25;
+export const EASY_WIDEN = 1.6;
+const EASY_END_TOLERANCE = 0.12;
 
 export type TraceEvent =
   | { type: 'missed' }
@@ -140,7 +150,7 @@ export class Tracer {
   private step(q: Point): TraceEvent[] {
     const stroke = this.stroke!;
     const near = nearestInWindow(stroke, q, this.progress - LOOK_BACK, this.progress + LOOK_AHEAD);
-    if (near.dist > this.halfWidth) return [this.leavePath()];
+    if (near.dist > this.bandAt(stroke, stroke.arc[near.index]!)) return [this.leavePath()];
     const s = stroke.arc[near.index]!;
     if (s <= this.progress) return [];
     this.progress = s;
@@ -148,8 +158,16 @@ export class Tracer {
       this.keysPassed++;
     }
     const events: TraceEvent[] = [{ type: 'progress', stroke: this.strokeIndex, progress: this.progress }];
-    if (this.progress >= stroke.length - END_TOLERANCE) events.push(...this.finishStroke());
+    const endTolerance = this.options.easyKeys ? EASY_END_TOLERANCE : END_TOLERANCE;
+    if (this.progress >= stroke.length - endTolerance) events.push(...this.finishStroke());
     return events;
+  }
+
+  /** Half the band's width at arc length `s` of `stroke`. */
+  private bandAt(stroke: SampledStroke, s: number): number {
+    if (!this.options.easyKeys) return this.halfWidth;
+    const nearKey = stroke.keyArcs.some((k) => Math.abs(k - s) <= EASY_REACH);
+    return nearKey ? this.halfWidth * EASY_WIDEN : this.halfWidth;
   }
 
   private finishStroke(): TraceEvent[] {

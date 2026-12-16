@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { distance, type Point } from '../src/engine/geometry.ts';
 import { Tracer, type OffPathRule, type TraceEvent, type TraceOptions } from '../src/engine/tracer.ts';
 import { findLetter, VICTORIAN_LETTERS } from '../src/letters/victorian.ts';
+import { SHAPES } from '../src/letters/shapes.ts';
 
 const WIDE: TraceOptions = { pathWidth: 'wide', offPath: 'stay' };
 
@@ -191,3 +192,23 @@ for (const variant of [
     }
   });
 }
+
+test('easier key points let a corner be rounded off that the usual band refuses', () => {
+  // PLAN.md lists "easier key points" among the OT's settings. The square's
+  // first corner is at (-0.8, -0.1); (-0.57, 0.13) cuts inside it, 0.23 from
+  // both sides: outside the wide band (0.22), inside it widened at a corner.
+  const square = SHAPES.find((s) => s.char === 'shape-square')!;
+  const cut = (easyKeys: boolean) => {
+    const t = new Tracer(square, { ...WIDE, easyKeys });
+    t.down({ x: -0.8, y: 1.5 });
+    for (let y = 1.45; y >= 0.4; y -= 0.05) t.move({ x: -0.8, y });
+    const events = [...t.move({ x: -0.57, y: 0.13 }), ...t.move({ x: -0.3, y: -0.1 })];
+    return { events, progress: t.progress };
+  };
+  const usual = cut(false);
+  assert.ok(usual.events.some((e) => e.type === 'off-path'), 'the usual band counts the cut as leaving the path');
+  const easy = cut(true);
+  assert.ok(!easy.events.some((e) => e.type === 'off-path'), 'easier key points accept it');
+  // Down the side (1.6) and half way along the bottom (0.5).
+  assert.ok(easy.progress > 2.0, `progress carries on along the bottom, got ${easy.progress}`);
+});

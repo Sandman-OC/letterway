@@ -14,6 +14,15 @@ export const SLOPE = 0.16;
  * receives sloped coordinates as it does for the measured letters.
  */
 export function stroke(path: string, keys?: number[]): StrokeDef {
+  return parsePath(path, SLOPE, keys);
+}
+
+/** As `stroke`, with no slope: pre-writing shapes stand upright. */
+export function upright(path: string, keys?: number[]): StrokeDef {
+  return parsePath(path, 0, keys);
+}
+
+function parsePath(path: string, slope: number, keys?: number[]): StrokeDef {
   const tokens = path.trim().split(/[\s,]+/);
   let i = 0;
   const num = () => {
@@ -24,7 +33,7 @@ export function stroke(path: string, keys?: number[]): StrokeDef {
   const pt = (): Point => {
     const x = num();
     const y = num();
-    return { x: x + SLOPE * y, y };
+    return { x: x + slope * y, y };
   };
   if (tokens[i++] !== 'M') throw new Error(`path must start with M: "${path}"`);
   const start = pt();

@@ -15,7 +15,8 @@ export interface CharacterDef {
   char: string;
   /** Spoken and shown name. */
   name: string;
-  kind: CharacterKind;
+  /** A Victorian character, or a pre-writing shape (letters/shapes.ts). */
+  kind: CharacterKind | 'shape';
   strokes: StrokeDef[];
 }
 

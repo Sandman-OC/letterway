@@ -57,9 +57,11 @@ export function parseFacts(markdown: string): Record<FactsSection, Map<string, F
 export function factsFor(
   facts: Record<FactsSection, Map<string, FactsRow>>,
   char: string,
-  kind: CharacterKind,
+  kind: CharacterKind | 'shape',
   variant: LetterVariant,
 ): FactsRow[] {
+  // Shapes come from no guide chart, so they have no facts row.
+  if (kind === 'shape') return [];
   const base = facts[kind].get(char);
   const rows: FactsRow[] = [];
   const left = variant.hand === 'left' ? facts.left.get(char) : undefined;
