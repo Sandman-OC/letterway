@@ -88,8 +88,22 @@ button,
 }
 
 .letter-glyph {
-  font-size: 6rem;
-  line-height: 1;
+  height: 150px;
+  width: auto;
+  max-width: 100%;
+}
+
+.glyph-stroke {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyph-baseline {
+  stroke: #9ec5ea;
+  stroke-width: 0.03;
 }
 
 .letter-picture {

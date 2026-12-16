@@ -5,6 +5,7 @@ import { TraceScreen } from './ui/TraceScreen.tsx';
 import { SpeedCheck } from './ui/SpeedCheck.tsx';
 import { SettingsPanel } from './ui/SettingsPanel.tsx';
 import { usePictureUrl } from './ui/usePicture.ts';
+import { LetterGlyph } from './ui/LetterGlyph.tsx';
 
 type Screen = { name: 'home' } | { name: 'trace'; char: string } | { name: 'speed' };
 
@@ -53,7 +54,7 @@ function LetterTile({ char, onOpen }: { char: string; onOpen: () => void }) {
   const url = usePictureUrl(char);
   return (
     <button type="button" className="letter-tile" onClick={onOpen} aria-label={`Trace ${char}`}>
-      <span className="letter-glyph">{char}</span>
+      <LetterGlyph char={char} />
       {url && <img className="letter-picture" src={url} alt="" />}
     </button>
   );

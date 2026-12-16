@@ -1,6 +1,6 @@
 import { pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
 import type { Metrics } from '../engine/metrics.ts';
-import { stampArcs, Tracer, type TraceEvent } from '../engine/tracer.ts';
+import { finishedStampArcs, stampArcs, Tracer, type TraceEvent } from '../engine/tracer.ts';
 import type { CharacterDef } from '../letters/victorian.ts';
 import type { Settings } from '../settings.ts';
 
@@ -412,7 +412,7 @@ export class TraceView {
     if (full) {
       for (let i = 0; i < t.strokeIndex && i < t.strokes.length; i++) {
         const s = t.strokes[i]!;
-        for (const a of stampArcs(s.length, spacing)) stamp(pointAt(s, a));
+        for (const a of finishedStampArcs(s.length, spacing)) stamp(pointAt(s, a));
       }
     }
     const s = t.stroke;
