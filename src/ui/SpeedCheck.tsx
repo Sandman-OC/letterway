@@ -3,6 +3,7 @@ import { HANDLER_BUDGET_MS, Metrics, type MetricsSnapshot } from '../engine/metr
 import { findLetter } from '../letters/victorian.ts';
 import { defaultPicture } from '../storage/pictures.ts';
 import type { Settings } from '../settings.ts';
+import { copyText } from './copyText.ts';
 import { TraceView } from './traceView.ts';
 
 type Mode = 'scribble' | 'trace';
@@ -30,6 +31,9 @@ export function SpeedCheck({ settings, onBack }: { settings: Settings; onBack: (
   const [mode, setMode] = useState<Mode>('scribble');
   const [snap, setSnap] = useState<MetricsSnapshot>(() => metrics.current.snapshot());
   const [copied, setCopied] = useState(false);
+  // The results, shown to select and copy by hand when the browser would not copy them.
+  const [byHand, setByHand] = useState<string | null>(null);
+  const byHandField = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     let view: TraceView | null = null;
@@ -59,6 +63,10 @@ export function SpeedCheck({ settings, onBack }: { settings: Settings; onBack: (
     const timer = setInterval(() => setSnap(metrics.current.snapshot()), 250);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    byHandField.current?.select();
+  }, [byHand]);
 
   const screen = `${window.screen.width}x${window.screen.height} at ${window.devicePixelRatio}x`;
   const handlerOk = snap.events > 0 && snap.handlerP95Ms < HANDLER_BUDGET_MS;
@@ -121,11 +129,21 @@ export function SpeedCheck({ settings, onBack }: { settings: Settings; onBack: (
             type="button"
             className="wide-button"
             onClick={() => {
-              void navigator.clipboard?.writeText(resultsText(snap, screen)).then(() => setCopied(true));
+              const text = resultsText(snap, screen);
+              void copyText(text).then((ok) => {
+                setCopied(ok);
+                setByHand(ok ? null : text);
+              });
             }}
           >
             {copied ? 'Copied' : 'Copy results'}
           </button>
+          {byHand !== null && (
+            <label className="copy-by-hand">
+              This browser would not copy the results. Select them here and copy them.
+              <textarea ref={byHandField} readOnly rows={10} value={byHand} />
+            </label>
+          )}
         </aside>
       </div>
     </div>

@@ -283,6 +283,29 @@ button,
   color: var(--over);
 }
 
+.copy-by-hand {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* The body turns off text selection and the iPad's touch-and-hold menu,
+   which this field needs to be copied from. 16px text keeps Safari from
+   zooming in when the field is focused. */
+.copy-by-hand textarea {
+  font: 16px/1.35 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--ink);
+  padding: 8px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  resize: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 @media (orientation: portrait) {
   .speed-layout {
     grid-template-columns: 1fr;
