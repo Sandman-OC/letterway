@@ -129,26 +129,84 @@ stem before its bar, and **N** is three separate strokes.
 
 ## Left-handed formations the guide allows
 
-The OT can switch a child to left-handed formations. The guide allows:
+The OT can switch a child to left-handed formations. The guide's text allows **o** clockwise,
+**f** and **t** crossbars right to left, and a different stroke order for **Y**; its left-handed
+capital chart draws **A, E, F, H** and **T**. The rows below replace the right-handed rows for a
+left-handed child; every other character stays as above.
 
-- **o** drawn clockwise, which may need a pen lift for the exit.
-- **f** and **t** crossbars drawn right to left.
-- Capital bars drawn right to left (A, E, F, H, T). E and F may start with the top bar, right to
-  left, and continue down the stem in one stroke.
-- **X** and **Y** strokes in a different order.
-- Alternate movements for **4, 5, 6** and **8** (the guide does not draw them; the OT decides).
+| Character | Strokes | In order | From |
+| --- | --- | --- | --- |
+| o | 2 | 1: 12 o'clock, clockwise round, closing at the top. 2: horizontal exit, after a pen lift | Text |
+| f | 2 | 1: as right-handed. 2: crossbar right to left | Text |
+| t | 2 | 1: as right-handed. 2: crossbar right to left | Text |
+| A | 3 | 1: top, diagonal down to the left. 2: top, diagonal down to the right. 3: crossbar right to left | Chart |
+| E | 3 | 1: top bar right to left, then down the stem. 2: middle bar right to left. 3: bottom bar right to left | Chart |
+| F | 2 | 1: top bar right to left, then down the stem. 2: middle bar right to left | Chart |
+| H | 3 | 1: left side down. 2: right side down. 3: crossbar right to left | Chart |
+| T | 2 | 1: stem, top down. 2: top bar right to left | Chart |
+| X | 2 | 1: top right to bottom left. 2: top left to bottom right | Text ("X and Y strokes in a different order"); the order is ours |
+| Y | 2 | 1: top right, diagonal down to the middle, then down to the baseline. 2: top left, diagonal down to the middle | Text; the order is ours |
+
+The guide also allows alternate movements for **4, 5, 6** and **8** without drawing them, so the
+OT decides those; they stay as above until she records hers here.
 
 The guide also accepts, for any writer who uses them well: **A** as one stroke up and over and
 down, then the bar; **E** as one stroke down and along the bottom, then the top and middle bars.
+These are not built.
 
 ## Joined writing
 
-The joined form uses the same letters, linked by their entries and exits. The guide says students
-must form the unjoined letters correctly before they begin joining. The children write both
-forms, so the joins are part of the main build and will get their own table from the guide's
-joined charts.
+The guide says students must form the unjoined letters correctly before they begin joining, and
+that "some letters of the unjoined script have entry and exit strokes that facilitate the joining
+of letters". Capitals are "not usually joined", and numerals are not joined, so only the
+lower-case letters have a joined form.
+
+On the guide's joined charts (a to n, o to z), each letter is reached by an upstroke from the exit
+of the letter before. Written on its own, a letter's joined form is its unjoined form with that
+upstroke: a diagonal entry from the baseline, at about 45 degrees (steeper up to an ascender),
+rising to the letter's usual start. Its strokes, exits and dots stay as unjoined. The joins
+between two particular letters (after a horizontal exit or a tail) belong to joined words.
+
+| Letter | Strokes | Entry |
+| --- | --- | --- |
+| a | 1 | Up to 1 o'clock, then back over the top |
+| b | 1 | Up to the ascender top, then down |
+| c | 1 | Up to 1 o'clock, then back over the top |
+| d | 1 | Up to 1 o'clock, then back over the top |
+| e | 1 | Up to 9 o'clock, running on up to the right |
+| f | 2 | Up to the start below the ascender top, then over the top |
+| g | 1 | Up to 1 o'clock, then back over the top |
+| h | 1 | Up to the ascender top, then down |
+| i | 2 | Up to the body top, then down |
+| j | 2 | Up to the body top, then down |
+| k | 1 | Up to the ascender top, then down |
+| l | 1 | Up to the ascender top, then down |
+| m | 1 | Up into the rounded entry |
+| n | 1 | Up into the rounded entry |
+| o | 1 | Up to 12 o'clock, then back over the top |
+| p | 1 | Up to the body top, then down |
+| q | 1 | Up to 1 o'clock, then back over the top |
+| r | 1 | Up into the rounded entry |
+| s | 1 | Up to the top of the s, then clockwise round the bottom: the join replaces the hook over the top, as on the joined chart |
+| t | 2 | Up to the start above the body top, then down |
+| u | 1 | Up to the body top, then down |
+| v | 1 | Up to the body top, then down |
+| w | 1 | Up to the body top, then down |
+| x | 2 | Up into the rounded entry |
+| y | 1 | Up to the body top, then down |
+| z | 1 | Up into the rounded entry |
+
+## Measurements
+
+- Slope: downstrokes lean about 9 degrees to the right (0.16 body units across for each body unit
+  up), measured on the charts.
+- Heights: body 1, ascender top 2, descender bottom 1 below the baseline. Capitals and numerals
+  are 1.8 tall, a little under the ascender, as on the capital chart.
 
 ## Not yet confirmed
 
-- The exact slope angle and letter widths: measured from the charts when the stroke data is drawn.
-- Every row above: the OT ticks each character on the check sheet before the children use it.
+- Numeral height: the numeral chart's ruling can be read as numerals one body high. The app draws
+  them capital-high until the OT says otherwise.
+- The left-handed X and Y orders above, which the guide names but does not draw.
+- Every row above: the OT ticks each character on the check screen or check sheet before the
+  children use it.

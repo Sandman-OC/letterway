@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { distance, type Point } from '../src/engine/geometry.ts';
 import { Tracer, type OffPathRule, type TraceEvent, type TraceOptions } from '../src/engine/tracer.ts';
-import { findLetter } from '../src/letters/victorian.ts';
+import { findLetter, VICTORIAN_LETTERS } from '../src/letters/victorian.ts';
 
 const WIDE: TraceOptions = { pathWidth: 'wide', offPath: 'stay' };
 
@@ -155,3 +155,39 @@ test('thin paths reject a hand that wide paths accept', () => {
   assert.equal(offPath(drift(tracer('b', { pathWidth: 'wide', offPath: 'stay' }))), false);
   assert.equal(offPath(drift(tracer('b', { pathWidth: 'thin', offPath: 'stay' }))), true);
 });
+
+test("the dot on i is finished by a touch on its start dot, as a Pencil tap gives no movement", () => {
+  const t = tracer('i');
+  followStroke(t);
+  assert.equal(t.strokeIndex, 1, 'the stem is done and the dot is next');
+  const events = t.down(t.head!);
+  assert.ok(events.some((e) => e.type === 'stroke-done'));
+  assert.ok(events.some((e) => e.type === 'letter-done'));
+  assert.equal(t.done, true);
+});
+
+// Every character the app offers must be traceable by following its strokes
+// (PLAN.md, "How tracing works"): a stroke that doubles back or crosses itself
+// must not stall the look-ahead or let it jump.
+for (const variant of [
+  { form: 'unjoined', hand: 'right' },
+  { form: 'joined', hand: 'right' },
+  { form: 'unjoined', hand: 'left' },
+  { form: 'joined', hand: 'left' },
+] as const) {
+  test(`every ${variant.form} ${variant.hand}-handed character can be traced stroke by stroke on the thin path`, () => {
+    for (const base of VICTORIAN_LETTERS) {
+      const letter = findLetter(base.char, variant)!;
+      const t = new Tracer(letter, { pathWidth: 'thin', offPath: 'stay' });
+      for (let i = 0; i < letter.strokes.length; i++) {
+        const events = followStroke(t);
+        assert.ok(
+          !events.some((e) => e.type === 'off-path'),
+          `${base.char} stroke ${i + 1}: a careful hand left the path at ${t.progress.toFixed(2)} of ${t.stroke?.length.toFixed(2)}`,
+        );
+        assert.ok(finished(events), `${base.char} stroke ${i + 1} finishes`);
+      }
+      assert.equal(t.done, true, `${base.char} is done`);
+    }
+  });
+}

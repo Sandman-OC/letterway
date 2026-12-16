@@ -92,7 +92,14 @@ export class Tracer {
     const fresh = this.progress === 0;
     this.phase = 'drawing';
     this.last = p;
-    return [{ type: fresh ? 'started' : 'resumed', stroke: this.strokeIndex }];
+    const events: TraceEvent[] = [{ type: fresh ? 'started' : 'resumed', stroke: this.strokeIndex }];
+    // A dot (on i and j) is placed, not drawn: touching it finishes it, since
+    // a Pencil tap may report no movement at all.
+    if (this.stroke!.length <= END_TOLERANCE) {
+      this.progress = this.stroke!.length;
+      events.push(...this.finishStroke());
+    }
+    return events;
   }
 
   move(p: Point): TraceEvent[] {
@@ -141,19 +148,22 @@ export class Tracer {
       this.keysPassed++;
     }
     const events: TraceEvent[] = [{ type: 'progress', stroke: this.strokeIndex, progress: this.progress }];
-    if (this.progress >= stroke.length - END_TOLERANCE) {
-      events.push({ type: 'stroke-done', stroke: this.strokeIndex });
-      this.strokeIndex++;
-      this.progress = 0;
-      this.keysPassed = 0;
-      this.last = null;
-      if (this.strokeIndex >= this.strokes.length) {
-        this.phase = 'done';
-        events.push({ type: 'letter-done' });
-      } else {
-        // The next stroke starts with a new touch on its own start dot.
-        this.phase = 'waiting';
-      }
+    if (this.progress >= stroke.length - END_TOLERANCE) events.push(...this.finishStroke());
+    return events;
+  }
+
+  private finishStroke(): TraceEvent[] {
+    const events: TraceEvent[] = [{ type: 'stroke-done', stroke: this.strokeIndex }];
+    this.strokeIndex++;
+    this.progress = 0;
+    this.keysPassed = 0;
+    this.last = null;
+    if (this.strokeIndex >= this.strokes.length) {
+      this.phase = 'done';
+      events.push({ type: 'letter-done' });
+    } else {
+      // The next stroke starts with a new touch on its own start dot.
+      this.phase = 'waiting';
     }
     return events;
   }
