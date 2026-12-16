@@ -79,6 +79,21 @@ Worksheets (piece 6), opened from **Worksheets** in the OT area or **Worksheet f
 - The pages are previewed on screen. **Share or print the PDF** opens the iPad's share sheet
   (Print, Save to Files, Mail, AirDrop), and downloads the file elsewhere.
 
+Reports (piece 5), opened from a child's **Report** in the OT area, or **Report for tracing with no
+child chosen**:
+
+- Every tracing is saved on the device once it ends, finished or left part way: each touch of the
+  finger or Pencil with its timing, how long it took, the 5 stars step, the path width, and how often
+  the hand left the path or missed the start dot.
+- A progress grid of every shape, letter and numeral: finished tracings out of all tries, green once
+  finished, amber when tried but not yet finished.
+- Each character's tracings, newest first. **Replay** plays one back as it was drawn, each touch in
+  its own colour with a key naming the stroke it traced; long pauses are shortened to a second.
+- **Print summary** prints an A4 summary: totals, a table of every character traced, and the first and
+  latest tracing of each side by side.
+- Saved tracings go in backup files and a child's file, and are deleted with the child or with
+  **Clear this history**.
+
 ## Commands
 
 Node 24 or later.
