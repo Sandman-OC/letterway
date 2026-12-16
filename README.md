@@ -1,4 +1,4 @@
-# Letter tracing (working title)
+# Owl Trails
 
 A free handwriting tracing app for the children an occupational therapist (OT) works with,
 written for the iPad and usable in any modern browser. It is an installable web app: no server,
@@ -156,6 +156,16 @@ Reward games (piece 7):
   limit. A bar shows the time left; **All done** ends a game early, and with no limit it is the
   only way out. The choice goes with the child in their file.
 
+Release (piece 10):
+
+- The app's name, **Owl Trails**, on the Home Screen icon, the page title, worksheets and backup
+  file names. The name lives in `src/app.ts`, `index.html` and `public/manifest.webmanifest`.
+- An **Install guide** under the home screen's grown-ups row, for families: putting the app on the
+  Home Screen, bringing in the child's file the OT sent, and keeping it safe. It names the address
+  it was opened from, and has **Copy the link** and **Print**.
+- Hosted free on Cloudflare Pages over `https://`, so it installs to the Home Screen and works
+  offline. `public/_headers` sets the host's caching.
+
 ## Commands
 
 Node 24 or later.
@@ -172,7 +182,19 @@ npm run test:e2e     # builds, then runs the journeys in WebKit at an iPad's siz
 npm run icons        # redraws the app icons from the mascot in src/art/mascot.ts
 ```
 
-## Trying it on an iPad
+## Putting a new version online
+
+The app is static files on Cloudflare Pages, in the Pages project `owl-trails`.
+
+1. Run `npm run build`. The app is in `dist`.
+2. Upload it, either way:
+   - in the Cloudflare dashboard: Workers & Pages, the `owl-trails` project, **Create deployment**,
+     then upload the `dist` folder (or a zip of what is inside it); or
+   - with Cloudflare's command-line tool, signed in: `npx wrangler pages deploy dist --project-name owl-trails`.
+3. Open the address once. The service worker stores the new files, and each installed copy takes
+   them the next time it opens with the internet on.
+
+## Trying a build on an iPad before it goes online
 
 1. On the computer, run `npm run serve:lan`. It builds the app and serves it to the local network
    on port 4173.
@@ -182,5 +204,5 @@ npm run icons        # redraws the app icons from the mascot in src/art/mascot.t
    few seconds and use **Copy results** to paste the numbers into a message.
 
 A plain `http://` address is enough for tracing and the speed check. Installing to the Home
-Screen, working offline and keeping saved pictures safe from clearing need an `https://` address,
-which the release piece sets up on a public static host.
+Screen, working offline, recording and keeping saved pictures safe from clearing need the
+`https://` address the app is hosted at.
