@@ -1,26 +1,32 @@
 // Journeys for piece 2 of PLAN.md: every Victorian character, its joined and
 // left-handed forms, and the OT's check screen and check sheet.
 import { expect, test } from '@playwright/test';
-import { evidence, strokePath, traceStroke } from './helpers.ts';
+import { evidence, strokePath, traceStroke, openCharacter, chooseSetting } from './helpers.ts';
 
-test('home offers a to z, A to Z and 0 to 9, each drawn in the chosen form', async ({ page }) => {
+test('home offers shapes, a to z, A to Z and 0 to 9, each drawn in the chosen form', async ({ page }) => {
   await page.goto('/');
-  for (const [group, count] of [
+  for (const [activity, count] of [
+    ['Shapes', 15],
     ['Lower case', 26],
     ['Capitals', 26],
     ['Numerals', 10],
   ] as const) {
-    await expect(page.getByRole('region', { name: group }).getByRole('button')).toHaveCount(count);
+    await page.getByRole('navigation', { name: 'Activities' }).getByRole('button', { name: activity }).click();
+    await expect(page.getByRole('region', { name: activity }).getByRole('button')).toHaveCount(count);
+    if (activity === 'Lower case') {
+      await evidence(page, 'picker-lower');
+      await chooseSetting(page, 'Letter form', 'Joined');
+      await evidence(page, 'picker-joined');
+      await chooseSetting(page, 'Letter form', 'Unjoined');
+    }
+    await page.getByRole('button', { name: 'Back' }).click();
   }
-  await evidence(page, 'home-all');
-  await page.getByText('Joined', { exact: true }).click();
-  await evidence(page, 'home-joined');
 });
 
 test('joined a starts on the baseline and finishes at its exit', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('Joined', { exact: true }).click();
-  await page.getByRole('button', { name: 'Trace a' }).click();
+  await chooseSetting(page, 'Letter form', 'Joined');
+  await openCharacter(page, 'a');
   // Unjoined a first moves left over its top; joined a first rises up and to the right.
   const path = await strokePath(page, 0);
   await evidence(page, 'a-joined-before');
@@ -33,9 +39,9 @@ test('joined a starts on the baseline and finishes at its exit', async ({ page }
 
 test('left-handed capital E takes its top bar right to left and down the stem in one stroke', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('Pencil line').click();
-  await page.getByText('Left-handed', { exact: true }).click();
-  await page.getByRole('button', { name: 'Trace capital E' }).click();
+  await chooseSetting(page, 'Trail', 'Pencil line');
+  await chooseSetting(page, 'Formations', 'Left-handed');
+  await openCharacter(page, 'capital E');
   const first = await strokePath(page, 0);
   // The first stroke runs leftwards along the top before going down.
   expect(first[3]!.x).toBeLessThan(first[0]!.x);
@@ -46,8 +52,8 @@ test('left-handed capital E takes its top bar right to left and down the stem in
 
 test('the dot on i is placed with a tap', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('Pencil line').click();
-  await page.getByRole('button', { name: 'Trace i' }).click();
+  await chooseSetting(page, 'Trail', 'Pencil line');
+  await openCharacter(page, 'i');
   await traceStroke(page, 0);
   const [dot] = await strokePath(page, 1);
   await page.mouse.click(dot!.x, dot!.y);

@@ -55,6 +55,7 @@ export async function pressPin(page: Page, pin: string): Promise<void> {
 
 /** Opens the OT area from home, choosing `pin` on the first visit and entering it after. */
 export async function openOtArea(page: Page, pin = '2580'): Promise<void> {
+  await goHome(page);
   await page.getByRole('button', { name: 'OT area' }).click();
   const choosing = page.getByRole('heading', { name: 'Choose a 4-digit PIN for the OT area' });
   await choosing.or(page.getByRole('heading', { name: 'Enter the OT PIN' })).waitFor();
@@ -78,3 +79,94 @@ export const PICTURES = {
   apple: join(import.meta.dirname, 'fixtures', 'apple.png'),
   boat: join(import.meta.dirname, 'fixtures', 'boat.png'),
 };
+
+/** The home activity a character is picked from. */
+function activityOf(name: string): string {
+  if (name.startsWith('capital ')) return 'Capitals';
+  if (/^\d$/.test(name)) return 'Numerals';
+  if (/^[a-z]$/.test(name)) return 'Lower case';
+  return 'Shapes';
+}
+
+/** Goes back from a trace screen or picker to the home screen. */
+export async function goHome(page: Page): Promise<void> {
+  const home = page.getByRole('navigation', { name: 'Activities' }).or(page.getByRole('region', { name: 'Task' }));
+  await home.or(page.getByRole('button', { name: 'Back', exact: true })).first().waitFor();
+  for (let i = 0; i < 3 && !(await home.isVisible()); i++) await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await home.waitFor();
+}
+
+/**
+ * Opens the trace screen for the character named `name` (a, capital E, 7,
+ * circle): from the picker or task already on screen when it shows that
+ * character, otherwise from the home screen through its activity's picker.
+ */
+export async function openCharacter(page: Page, name: string): Promise<void> {
+  const tile = page.getByRole('button', { name: new RegExp(`^Trace ${name}(,|$)`) });
+  await page.locator('main.home').waitFor();
+  if (!(await tile.isVisible())) {
+    await goHome(page);
+    const activities = page.getByRole('navigation', { name: 'Activities' });
+    if (await activities.isVisible()) await activities.getByRole('button', { name: activityOf(name) }).click();
+  }
+  await tile.click();
+}
+
+/** Picks `option` in the settings group `legend`, through the gear's settings sheet. */
+export async function chooseSetting(page: Page, legend: string, option: string): Promise<void> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Tracing settings' }).getByRole('group', { name: legend, exact: true }).getByText(option, { exact: true }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+}
+
+/** The alpha of one layer's pixel under page point `p`: 0 where nothing is drawn. */
+export function layerAlpha(page: Page, layer: 'base' | 'trail', p: Point): Promise<number> {
+  return page.evaluate(
+    ({ layer, p }) => {
+      const c = document.querySelector<HTMLCanvasElement>(`canvas.trace-${layer}`)!;
+      const r = c.getBoundingClientRect();
+      const k = c.width / r.width;
+      return c.getContext('2d')!.getImageData(Math.round((p.x - r.left) * k), Math.round((p.y - r.top) * k), 1, 1).data[3]!;
+    },
+    { layer, p },
+  );
+}
+
+/** The colour of the base layer under page point `p`, as [r, g, b]. */
+export function baseColour(page: Page, p: Point): Promise<number[]> {
+  return page.evaluate((p) => {
+    const c = document.querySelector<HTMLCanvasElement>('canvas.trace-base')!;
+    const r = c.getBoundingClientRect();
+    const k = c.width / r.width;
+    return [...c.getContext('2d')!.getImageData(Math.round((p.x - r.left) * k), Math.round((p.y - r.top) * k), 1, 1).data.slice(0, 3)];
+  }, p);
+}
+
+/**
+ * Replaces the device's voice with a recorder, before the app loads: what the
+ * app asks it to say collects in `window.__spoken`.
+ */
+export async function recordSpeech(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const spoken: string[] = [];
+    Object.assign(window, { __spoken: spoken });
+    class Utterance {
+      text: string;
+      lang = '';
+      rate = 1;
+      voice: unknown = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utterance, configurable: true });
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: { speak: (u: Utterance) => spoken.push(u.text), cancel: () => undefined, getVoices: () => [] },
+      configurable: true,
+    });
+  });
+}
+
+export function spoken(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
+}

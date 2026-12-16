@@ -3,7 +3,7 @@
 // letter, per child ... with a shared default set behind it".
 import { devices, expect, test, type Browser, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { addChild, drag, evidence, openOtArea, PICTURES, pressPin, strokePath, traceStroke } from './helpers.ts';
+import { addChild, drag, evidence, openOtArea, PICTURES, pressPin, strokePath, traceStroke, openCharacter, goHome } from './helpers.ts';
 
 /** Traces a letter on the open trace screen, stroke by stroke, until "Well done". */
 async function traceLetter(page: Page, strokes: number): Promise<void> {
@@ -20,7 +20,7 @@ async function traceLetter(page: Page, strokes: number): Promise<void> {
 const STROKES: Record<string, number> = { a: 1, b: 1, t: 2 };
 
 async function trace(page: Page, char: string, times = 1): Promise<void> {
-  await page.getByRole('button', { name: `Trace ${char}` }).click();
+  await openCharacter(page, char);
   for (let i = 0; i < times; i++) {
     if (i > 0) await page.getByRole('button', { name: 'Trace it again' }).click();
     await traceLetter(page, STROKES[char]!);
@@ -99,12 +99,12 @@ test("each child traces with their own picture for a letter, and the shared pict
 
   await expect(page.getByRole('heading', { name: "Ivy's letters" })).toBeVisible();
   await evidence(page, 'ivy-home');
-  await page.getByRole('button', { name: 'Trace a' }).click();
+  await openCharacter(page, 'a');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-picture', 'child');
   await traceLetter(page, 1);
   await evidence(page, 'ivy-traces-a');
-  await page.getByRole('button', { name: 'Choose another letter' }).click();
-  await page.getByRole('button', { name: 'Trace t' }).click();
+  await page.getByRole('button', { name: 'Choose another' }).click();
+  await openCharacter(page, 't');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-picture', 'shared');
   await page.getByRole('button', { name: 'Back' }).click();
 
@@ -112,12 +112,12 @@ test("each child traces with their own picture for a letter, and the shared pict
   await expect(page.getByTestId('tracing-as')).toContainText('Ivy is tracing on this device.');
   await page.getByRole('button', { name: /^Leo/ }).click();
   await page.getByRole('button', { name: 'Start tracing as Leo' }).click();
-  await page.getByRole('button', { name: 'Trace a' }).click();
+  await openCharacter(page, 'a');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-picture', 'shared');
   await traceLetter(page, 1);
   await evidence(page, 'leo-traces-a');
-  await page.getByRole('button', { name: 'Choose another letter' }).click();
-  await page.getByRole('button', { name: 'Trace b' }).click();
+  await page.getByRole('button', { name: 'Choose another' }).click();
+  await openCharacter(page, 'b');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-picture', 'star');
 });
 
@@ -137,12 +137,12 @@ test('the OT sets a task; the child sees only its letters and ticks each off', a
   await expect(page.getByRole('button', { name: /^Trace / })).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Trace b' })).toHaveCount(0);
   await trace(page, 'a', 2);
-  await page.getByRole('button', { name: 'Choose another letter' }).click();
+  await page.getByRole('button', { name: 'Choose another' }).click();
   await expect(page.getByRole('button', { name: 'Trace a, 2 of 2 done' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Trace t, 0 of 2 done' })).toBeVisible();
   await evidence(page, 'task-half');
   await trace(page, 't', 2);
-  await page.getByRole('button', { name: 'Choose another letter' }).click();
+  await page.getByRole('button', { name: 'Choose another' }).click();
   await expect(page.getByRole('status')).toHaveText('All done. Great tracing!');
   await evidence(page, 'task-done');
 
@@ -197,7 +197,7 @@ test("a child's file moves them, with their task, settings and pictures, to anot
   await evidence(family, 'family-ivy-pictures');
   await family.getByRole('button', { name: 'Back' }).click();
   await family.getByRole('button', { name: 'Start tracing as Ivy' }).click();
-  await family.getByRole('button', { name: 'Trace a' }).click();
+  await openCharacter(family, 'a');
   await expect(family.getByTestId('trace-host')).toHaveAttribute('data-picture', 'child');
   await family.context().close();
 });
@@ -236,10 +236,10 @@ test('a whole backup brings every child and picture back after the storage is cl
   await cleared.getByRole('button', { name: 'Back' }).click();
   await expect(cleared.locator('.child-row strong')).toHaveText(['Ivy', 'Leo']);
   await cleared.getByRole('button', { name: 'Close' }).click();
-  await cleared.getByRole('button', { name: 'Trace b' }).click();
+  await openCharacter(cleared, 'b');
   await expect(cleared.getByTestId('trace-host')).toHaveAttribute('data-picture', 'shared');
   // The restore keeps this device's own PIN.
-  await cleared.getByRole('button', { name: 'Back' }).click();
+  await goHome(cleared);
   await cleared.getByRole('button', { name: 'OT area' }).click();
   await pressPin(cleared, '2468');
   await expect(cleared.getByRole('heading', { name: 'Children' })).toBeVisible();
@@ -265,7 +265,7 @@ test("a picture chosen in the first build, before there were children, becomes t
     bytes,
   );
   await page.reload();
-  await page.getByRole('button', { name: 'Trace t' }).click();
+  await openCharacter(page, 't');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-picture', 'shared');
   await page.getByRole('button', { name: 'Back' }).click();
   await openOtArea(page);
