@@ -17,10 +17,26 @@ The tracing engine and app shell (piece 1 of the plan):
   pass its key points in order, and finish at the red end dot. Going off the path does what is
   chosen: stay where they are, go back to the last key point, or go back to the start.
 - Path width (wide, medium, thin) and trail (pictures or a pencil line).
-- A picture per letter, chosen from the device, repeated along the trail and kept on the device.
+- The chosen picture for each letter, repeated along the trail and kept on the device.
 - The **Pencil speed check**: scribble or trace with a finger or Apple Pencil and read how long one
   input event takes to handle (budget 2 ms) and how long input takes to reach the screen.
 - Offline use after the first visit, through a service worker, when served over https.
+
+The OT area (piece 4), opened from **OT area** on the home screen:
+
+- A 4-digit PIN, chosen on the first visit. A forgotten PIN is replaced after answering a
+  times-table question. The PIN keeps children out; it is not a lock against adults.
+- Child profiles: add, rename and delete children, and choose who is tracing on this device.
+  With no child chosen, tracing shows every letter with the shared pictures.
+- Pictures: a shared default set, and each child's own set in front of it. A letter shows the
+  child's own picture, else the shared one, else a star.
+- A task per child: the letters to trace and how many times each. The child's home screen shows
+  only those letters, ticks each tracing off and says when the task is done. Tracing settings are
+  kept per child.
+- Backup and sharing: one file with everything, or one child's file (their task, settings and the
+  pictures they see) to move them to a family's iPad. Files go to the iPad's share sheet where the
+  browser can share files, and to Downloads elsewhere. Restoring a whole backup replaces everything;
+  a child's file adds that child, or replaces the same child. The PIN is never written to a file.
 
 ## Commands
 
@@ -32,6 +48,7 @@ npm run dev          # live-reloading app on this computer
 npm test             # stroke facts and tracing rules
 npm run typecheck
 npm run test:e2e     # builds, then runs the journeys in WebKit at an iPad's size
+                     # (set E2E_PORT if port 4173 is already in use)
 npm run icons        # redraws the app icons from scripts/icon.svg
 ```
 

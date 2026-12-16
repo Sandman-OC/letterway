@@ -1,7 +1,6 @@
 // Journeys for PLAN.md "How tracing works" on an iPad-sized WebKit page.
 import { expect, test } from '@playwright/test';
-import { join } from 'node:path';
-import { evidence, drag, strokePath, traceStroke, trailPixels } from './helpers.ts';
+import { evidence, drag, openOtArea, PICTURES, strokePath, traceStroke, trailPixels } from './helpers.ts';
 
 test('tracing a from its start dot to its end dot finishes it, with stars along the trail', async ({ page }) => {
   await page.goto('/');
@@ -32,9 +31,14 @@ test('starting away from the green start dot draws nothing', async ({ page }) =>
 
 test("the OT's picture repeats along t's trail and stays after the app reopens", async ({ page }) => {
   await page.goto('/');
+  await openOtArea(page);
+  await page.getByRole('button', { name: 'Shared pictures' }).click();
+  await page.getByTestId('choose-picture-t').setInputFiles(PICTURES.apple);
+  await expect(page.getByTestId('picture-tile-t')).toContainText('Shared picture');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Trace t' }).click();
-  await page.getByTestId('choose-picture').setInputFiles(join(import.meta.dirname, '..', 'public', 'icon-512.png'));
-  await expect(page.getByRole('button', { name: 'Use the star' })).toBeVisible();
+  await expect(page.getByTestId('trace-host')).toHaveAttribute('data-picture', 'shared');
   await traceStroke(page, 0);
   await evidence(page, 't-stem-done');
   await traceStroke(page, 1);

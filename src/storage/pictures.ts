@@ -1,9 +1,9 @@
-import { deleteValue, getValue, setValue } from './db.ts';
+import type { PictureRecord } from '../ot/backup.ts';
+import { pictureKey, readPictureKey, type PictureOwner } from '../ot/model.ts';
+import { applyChanges, deleteValue, entries, getValue, setValue } from './db.ts';
 
 /** Pictures are kept as squares this many pixels across. */
 export const PICTURE_SIZE = 256;
-
-const key = (char: string) => `picture:${char}`;
 
 /**
  * Crops a chosen photo to its centre square and scales it down before it is
@@ -38,25 +38,85 @@ export async function preparePicture(file: Blob): Promise<Blob> {
  * Pictures are kept as bytes, not Blobs: some WebKit builds refuse to put a
  * Blob in IndexedDB, and bytes also go straight into a backup file later.
  */
-interface StoredPicture {
+export interface StoredPicture {
   type: string;
   bytes: ArrayBuffer;
 }
 
-export async function savePicture(char: string, file: Blob): Promise<Blob> {
+export async function savePicture(owner: PictureOwner, char: string, file: Blob): Promise<Blob> {
   const prepared = await preparePicture(file);
   const stored: StoredPicture = { type: prepared.type, bytes: await prepared.arrayBuffer() };
-  await setValue(key(char), stored);
+  await setValue(pictureKey(owner, char), stored);
   return prepared;
 }
 
-export async function loadPicture(char: string): Promise<Blob | undefined> {
-  const stored = await getValue<StoredPicture>(key(char));
+export async function loadPicture(owner: PictureOwner, char: string): Promise<Blob | undefined> {
+  const stored = await getValue<StoredPicture>(pictureKey(owner, char));
   return stored ? new Blob([stored.bytes], { type: stored.type }) : undefined;
 }
 
-export function clearPicture(char: string): Promise<undefined> {
-  return deleteValue(key(char));
+export function clearPicture(owner: PictureOwner, char: string): Promise<undefined> {
+  return deleteValue(pictureKey(owner, char));
+}
+
+/** Where the picture a child sees for a letter comes from. */
+export type PictureSource = 'child' | 'shared' | 'star';
+
+/**
+ * The picture `child` sees for `char`: their own if the OT chose one, else
+ * the shared default set's, else none (the built-in star). With no child
+ * chosen, the shared set's.
+ */
+export async function resolvePicture(
+  child: string | null,
+  char: string,
+): Promise<{ blob: Blob | undefined; source: PictureSource }> {
+  if (child) {
+    const own = await loadPicture({ child }, char);
+    if (own) return { blob: own, source: 'child' };
+  }
+  const shared = await loadPicture('shared', char);
+  return shared ? { blob: shared, source: 'shared' } : { blob: undefined, source: 'star' };
+}
+
+export async function allPictures(): Promise<PictureRecord[]> {
+  const found = await entries<StoredPicture>('picture:');
+  return found.flatMap(([key, stored]) => {
+    const read = readPictureKey(key);
+    return read ? [{ ...read, type: stored.type, bytes: new Uint8Array(stored.bytes) }] : [];
+  });
+}
+
+export async function pictureKeys(): Promise<string[]> {
+  return (await entries<unknown>('picture:')).map(([key]) => key);
+}
+
+export function storedPicture(p: PictureRecord): StoredPicture {
+  return { type: p.type, bytes: p.bytes.slice().buffer };
+}
+
+/** Deletes every picture in a child's own set, when the OT deletes the child. */
+export async function clearChildPictures(child: string): Promise<void> {
+  const keys = (await entries<unknown>(`picture:child:${child}:`)).map(([key]) => key);
+  await applyChanges(keys.map((key) => ({ key, value: undefined })));
+}
+
+/**
+ * The first build kept one picture per letter under `picture:<char>`, before
+ * there were children. Those become the shared default set.
+ */
+export async function moveFirstBuildPictures(): Promise<void> {
+  const old = (await entries<StoredPicture>('picture:')).filter(([key]) => /^picture:[^:]+$/.test(key));
+  if (old.length === 0) return;
+  await applyChanges(
+    old.flatMap(([key, value]) => {
+      const moved = pictureKey('shared', key.slice('picture:'.length));
+      return [
+        { key: moved, value },
+        { key, value: undefined },
+      ];
+    }),
+  );
 }
 
 /**

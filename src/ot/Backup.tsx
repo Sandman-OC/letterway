@@ -1,0 +1,161 @@
+import { useState } from 'react';
+import { allPictures } from '../storage/pictures.ts';
+import { restoreBackup } from '../storage/profiles.ts';
+import { backupFileName, BackupError, childBackup, encodeBackup, everythingBackup, parseBackup, type Backup } from './backup.ts';
+import type { Profile } from './model.ts';
+import { sendFile } from './share.ts';
+
+/** Saves a backup file and offers it to the share sheet, or downloads it. */
+export function useSendBackup() {
+  const [status, setStatus] = useState<{ text: string; retry?: File } | null>(null);
+  const send = async (file: File) => {
+    const result = await sendFile(file);
+    if (result === 'needs-tap') setStatus({ text: `${file.name} is ready.`, retry: file });
+    else if (result === 'cancelled') setStatus(null);
+    else setStatus({ text: result === 'shared' ? `Shared ${file.name}.` : `Saved ${file.name} to Downloads.` });
+  };
+  const make = async (build: () => Promise<Backup>) => {
+    setStatus({ text: 'Preparing the file…' });
+    const backup = await build();
+    await send(new File([encodeBackup(backup)], backupFileName(backup), { type: 'application/json' }));
+  };
+  const view = status && (
+    <p className="ot-status" role="status">
+      {status.text}{' '}
+      {status.retry && (
+        <button type="button" className="primary" onClick={() => void send(status.retry!)}>
+          Share or save the file
+        </button>
+      )}
+    </p>
+  );
+  return { make, view };
+}
+
+export function saveChildFile(profile: Profile) {
+  return async () => childBackup(profile, await allPictures(), new Date());
+}
+
+const day = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `, saved ${d.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+};
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export function BackupPage({ profiles, onRestored, onBack }: { profiles: Profile[]; onRestored: (p: Profile[]) => void; onBack: () => void }) {
+  const saver = useSendBackup();
+  const [opened, setOpened] = useState<Backup | null>(null);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+
+  const open = async (file: File) => {
+    setOpened(null);
+    try {
+      setOpened(parseBackup(await file.text()));
+      setMessage(null);
+    } catch (e) {
+      setMessage({ text: e instanceof BackupError ? e.message : 'This file could not be read.', error: true });
+    }
+  };
+
+  const restore = async (backup: Backup) => {
+    const next = await restoreBackup(backup, profiles);
+    setOpened(null);
+    onRestored(next);
+    setMessage({
+      text:
+        backup.kind === 'everything'
+          ? `Restored ${count(backup.profiles.length, 'child', 'children')} and ${count(backup.pictures.length, 'picture', 'pictures')}.`
+          : `Added ${backup.profiles[0]!.name} with ${count(backup.pictures.length, 'picture', 'pictures')}.`,
+    });
+  };
+
+  let confirm = null;
+  if (opened?.kind === 'everything') {
+    confirm = (
+      <div className="ot-panel confirm" role="group" aria-label="Restore this backup">
+        <p>
+          This backup holds {count(opened.profiles.length, 'child', 'children')} and {count(opened.pictures.length, 'picture', 'pictures')}
+          {day(opened.savedAt)}. Restoring it <strong>replaces every child and picture on this device</strong>.
+        </p>
+        <div className="row">
+          <button type="button" className="danger" onClick={() => void restore(opened)}>
+            Replace everything
+          </button>
+          <button type="button" onClick={() => setOpened(null)}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  } else if (opened?.kind === 'child') {
+    const child = opened.profiles[0]!;
+    const here = profiles.find((p) => p.id === child.id);
+    confirm = (
+      <div className="ot-panel confirm" role="group" aria-label="Restore this child">
+        <p>
+          This is {child.name}'s file, with {count(opened.pictures.length, 'picture', 'pictures')}
+          {day(opened.savedAt)}.{' '}
+          {here ? `${here.name} is already on this device; their task, settings and own pictures will be replaced.` : 'The other children on this device stay as they are.'}
+        </p>
+        <div className="row">
+          <button type="button" className={here ? 'danger' : 'primary'} onClick={() => void restore(opened)}>
+            {here ? `Replace ${here.name}` : `Add ${child.name}`}
+          </button>
+          <button type="button" onClick={() => setOpened(null)}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <main className="ot-page">
+      <header className="bar">
+        <button type="button" onClick={onBack}>
+          Back
+        </button>
+        <span className="bar-title">Backup and sharing</span>
+      </header>
+      <div className="ot-body">
+        <section className="ot-panel">
+          <h2>Save a backup</h2>
+          <p className="hint">
+            One file with every child, their tasks and settings, and all pictures. Keep it in Files or send it to yourself, so nothing is lost if
+            this device's storage is cleared. The PIN is not saved in it.
+          </p>
+          <button type="button" className="primary" onClick={() => void saver.make(async () => everythingBackup(profiles, await allPictures(), new Date()))}>
+            Save everything to a file
+          </button>
+          {saver.view}
+          <p className="hint">To move one child to a family's iPad, open the child and use “Save this child's file”.</p>
+        </section>
+        <section className="ot-panel">
+          <h2>Restore from a file</h2>
+          <p className="hint">Open a backup, or a child's file sent from another device.</p>
+          <label className="bar-button primary">
+            Open a file
+            <input
+              type="file"
+              accept=".json,application/json"
+              hidden
+              data-testid="open-backup"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void open(file);
+              }}
+            />
+          </label>
+          {confirm}
+          {message && (
+            <p className={message.error ? 'ot-status pin-error' : 'ot-status'} role={message.error ? 'alert' : 'status'}>
+              {message.text}
+            </p>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

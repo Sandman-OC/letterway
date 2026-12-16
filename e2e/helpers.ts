@@ -47,3 +47,34 @@ export async function evidence(page: Page, name: string): Promise<void> {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.screenshot({ path: join(dir, `${name}.png`) });
 }
+
+/** Presses a PIN on the OT area's keypad. */
+export async function pressPin(page: Page, pin: string): Promise<void> {
+  for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
+}
+
+/** Opens the OT area from home, choosing `pin` on the first visit and entering it after. */
+export async function openOtArea(page: Page, pin = '2580'): Promise<void> {
+  await page.getByRole('button', { name: 'OT area' }).click();
+  const choosing = page.getByRole('heading', { name: 'Choose a 4-digit PIN for the OT area' });
+  await choosing.or(page.getByRole('heading', { name: 'Enter the OT PIN' })).waitFor();
+  if (await choosing.isVisible()) {
+    await pressPin(page, pin);
+    await page.getByRole('heading', { name: 'Enter the same PIN again' }).waitFor();
+  }
+  await pressPin(page, pin);
+  await page.getByRole('heading', { name: 'Children' }).waitFor();
+}
+
+/** Adds a child from the OT area's front page; leaves their page open. */
+export async function addChild(page: Page, name: string): Promise<void> {
+  await page.getByLabel("Child's name").fill(name);
+  await page.getByRole('button', { name: 'Add child' }).click();
+  await page.locator('.bar-title', { hasText: name }).waitFor();
+}
+
+/** Two 4:3 pictures, shaped like camera photos, that look nothing alike in a screenshot. */
+export const PICTURES = {
+  apple: join(import.meta.dirname, 'fixtures', 'apple.png'),
+  boat: join(import.meta.dirname, 'fixtures', 'boat.png'),
+};

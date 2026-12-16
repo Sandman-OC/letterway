@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { clearPicture, defaultPicture, loadPicture, roundPicture, savePicture } from '../storage/pictures.ts';
+import type { PictureOwner } from '../ot/model.ts';
+import { defaultPicture, loadPicture, resolvePicture, roundPicture, type PictureSource } from '../storage/pictures.ts';
 
-/** An object URL for the OT's chosen picture for `char`, or null when none is chosen. */
-export function usePictureUrl(char: string, version = 0): string | null {
+function useObjectUrl(load: () => Promise<Blob | undefined>, deps: unknown[]): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let made: string | null = null;
     let live = true;
-    loadPicture(char).then(
+    load().then(
       (blob) => {
         if (!live || !blob) return setUrl(null);
         made = URL.createObjectURL(blob);
@@ -19,42 +19,38 @@ export function usePictureUrl(char: string, version = 0): string | null {
       live = false;
       if (made) URL.revokeObjectURL(made);
     };
-  }, [char, version]);
+  }, deps);
   return url;
 }
 
+/** An object URL for the picture `child` sees for `char`, or null for the built-in star. */
+export function usePictureUrl(child: string | null, char: string, version = 0): string | null {
+  return useObjectUrl(async () => (await resolvePicture(child, char)).blob, [child, char, version]);
+}
+
+/** An object URL for the picture in one set, ignoring the sets behind it. */
+export function useOwnPictureUrl(owner: PictureOwner, char: string, version = 0): string | null {
+  const id = owner === 'shared' ? 'shared' : owner.child;
+  return useObjectUrl(() => loadPicture(owner, char), [id, char, version]);
+}
+
 /**
- * The picture stamped along `char`'s trail, decoded once to an ImageBitmap so
- * stamping it costs a copy, not a decode. Falls back to the built-in star.
+ * The picture stamped along `char`'s trail for `child`, decoded once to an
+ * ImageBitmap so stamping it costs a copy, not a decode. Falls back to the
+ * built-in star.
  */
-export function usePictureBitmap(char: string) {
-  const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
-  const [version, setVersion] = useState(0);
-  const [chosen, setChosen] = useState(false);
+export function usePictureBitmap(child: string | null, char: string) {
+  const [state, setState] = useState<{ bitmap: ImageBitmap; source: PictureSource } | null>(null);
   useEffect(() => {
     let live = true;
     (async () => {
-      const blob = await loadPicture(char).catch(() => undefined);
-      const bmp = blob ? await roundPicture(blob) : await defaultPicture(char);
-      if (live) {
-        setBitmap(bmp);
-        setChosen(Boolean(blob));
-      }
+      const { blob, source } = await resolvePicture(child, char).catch(() => ({ blob: undefined, source: 'star' as const }));
+      const bitmap = blob ? await roundPicture(blob) : await defaultPicture(char);
+      if (live) setState({ bitmap, source });
     })();
     return () => {
       live = false;
     };
-  }, [char, version]);
-  return {
-    bitmap,
-    chosen,
-    choose: async (file: File) => {
-      await savePicture(char, file);
-      setVersion((v) => v + 1);
-    },
-    clear: async () => {
-      await clearPicture(char);
-      setVersion((v) => v + 1);
-    },
-  };
+  }, [child, char]);
+  return state;
 }

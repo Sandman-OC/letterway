@@ -1,0 +1,56 @@
+import { planRestore, type Backup } from '../ot/backup.ts';
+import { pictureKey, type Profile } from '../ot/model.ts';
+import { applyChanges, getValue, setValue } from './db.ts';
+import { pictureKeys, storedPicture } from './pictures.ts';
+
+const PROFILES = 'profiles';
+const PIN = 'pin';
+const ACTIVE = 'child';
+
+export async function loadProfiles(): Promise<Profile[]> {
+  return (await getValue<Profile[]>(PROFILES)) ?? [];
+}
+
+export async function saveProfiles(profiles: Profile[]): Promise<void> {
+  await setValue(PROFILES, profiles);
+}
+
+// The PIN is kept as typed. It keeps children out of the OT area, not adults
+// holding the device: four digits have ten thousand values, which no hash
+// protects, and anyone who can read the device's storage can clear it anyway.
+export async function loadPin(): Promise<string | undefined> {
+  return getValue<string>(PIN);
+}
+
+export async function savePin(pin: string): Promise<void> {
+  await setValue(PIN, pin);
+}
+
+/** The child tracing on this device, or null for no child chosen. Kept per device, never in a backup. */
+export function loadActiveChild(): string | null {
+  try {
+    return localStorage.getItem(ACTIVE);
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveChild(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(ACTIVE, id);
+    else localStorage.removeItem(ACTIVE);
+  } catch {
+    // Private browsing can refuse storage; the choice then lasts until the app closes.
+  }
+}
+
+/** Restores a backup in one transaction and returns the children the device now has. */
+export async function restoreBackup(backup: Backup, current: Profile[]): Promise<Profile[]> {
+  const plan = planRestore(backup, current, await pictureKeys());
+  await applyChanges([
+    ...plan.deleteKeys.map((key) => ({ key, value: undefined })),
+    ...plan.pictures.map((p) => ({ key: pictureKey(p.owner, p.char), value: storedPicture(p) })),
+    { key: PROFILES, value: plan.profiles },
+  ]);
+  return plan.profiles;
+}

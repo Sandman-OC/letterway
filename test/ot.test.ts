@@ -1,0 +1,112 @@
+// The OT area in PLAN.md: "Pictures per letter, per child ... with a shared
+// default set behind it", tasks the OT sets, and "a backup file ... is also
+// how a profile moves to a family's iPad".
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BackupError, childBackup, encodeBackup, everythingBackup, parseBackup, planRestore, type PictureRecord } from '../src/ot/backup.ts';
+import { letterDone, pictureKey, recordFinish, setTask, taskDone, type Profile } from '../src/ot/model.ts';
+
+const png = (name: string) => new Uint8Array(readFileSync(join(import.meta.dirname, '..', 'public', name)));
+const DOG = png('icon-192.png');
+const CAT = png('apple-touch-icon.png');
+const SAVED = new Date('2026-12-17T03:00:00Z');
+
+const ivy: Profile = {
+  id: 'civy01',
+  name: 'Ivy',
+  settings: { pathWidth: 'medium', offPath: 'last-key', trail: 'pictures' },
+  task: { letters: ['a', 't'], times: 2, done: { a: 1 } },
+};
+const leo: Profile = { id: 'cleo02', name: 'Leo', settings: { pathWidth: 'wide', offPath: 'stay', trail: 'pencil' }, task: null };
+
+const pictures: PictureRecord[] = [
+  { owner: 'shared', char: 'a', type: 'image/png', bytes: CAT },
+  { owner: 'shared', char: 't', type: 'image/png', bytes: CAT },
+  { owner: { child: ivy.id }, char: 'a', type: 'image/png', bytes: DOG },
+  { owner: { child: leo.id }, char: 'b', type: 'image/png', bytes: DOG },
+];
+
+test("a child's file carries their own pictures and, as theirs, the shared ones they see", () => {
+  const backup = childBackup(ivy, pictures, SAVED);
+  const byChar = new Map(backup.pictures.map((p) => [p.char, p]));
+  assert.equal(backup.pictures.length, 2);
+  // Ivy's own a wins over the shared a; t comes from the shared set.
+  assert.deepEqual(byChar.get('a')!.bytes, DOG);
+  assert.deepEqual(byChar.get('t')!.bytes, CAT);
+  for (const p of backup.pictures) assert.deepEqual(p.owner, { child: 'civy01' });
+});
+
+test("a child's file read back gives the same child, task, settings and picture bytes", () => {
+  const read = parseBackup(encodeBackup(childBackup(ivy, pictures, SAVED)));
+  assert.equal(read.kind, 'child');
+  assert.deepEqual(read.profiles, [ivy]);
+  assert.deepEqual(
+    read.pictures.map((p) => [p.char, p.bytes.length]),
+    [
+      ['a', DOG.length],
+      ['t', CAT.length],
+    ],
+  );
+  assert.deepEqual(read.pictures[0]!.bytes, DOG);
+  assert.equal(read.savedAt, '2026-12-17T03:00:00.000Z');
+});
+
+test('a file that is not a backup, or is from a newer app, is refused with a reason the OT can read', () => {
+  assert.throws(() => parseBackup('{"name":"holiday photos"}'), new BackupError('This file is not a letter tracing backup.'));
+  assert.throws(() => parseBackup('PK\u0003\u0004'), new BackupError('This file is not a letter tracing backup.'));
+  const newer = JSON.parse(encodeBackup(everythingBackup([leo], [], SAVED)));
+  newer.version = 2;
+  assert.throws(() => parseBackup(JSON.stringify(newer)), /newer version of the app/);
+});
+
+test("restoring a child's file adds them beside the children already on the device", () => {
+  const sam: Profile = { ...leo, id: 'csam03', name: 'Sam' };
+  const plan = planRestore(parseBackup(encodeBackup(childBackup(ivy, pictures, SAVED))), [leo, sam], [pictureKey({ child: leo.id }, 'b')]);
+  assert.deepEqual(
+    plan.profiles.map((p) => p.name),
+    ['Leo', 'Sam', 'Ivy'],
+  );
+  assert.deepEqual(plan.deleteKeys, []);
+});
+
+test("restoring the same child's file again replaces only that child and their own pictures", () => {
+  const older: Profile = { ...ivy, name: 'Ivy B', task: null };
+  const keys = [pictureKey('shared', 'a'), pictureKey({ child: ivy.id }, 'a'), pictureKey({ child: ivy.id }, 'b'), pictureKey({ child: leo.id }, 'b')];
+  const plan = planRestore(parseBackup(encodeBackup(childBackup(ivy, pictures, SAVED))), [older, leo], keys);
+  assert.deepEqual(
+    plan.profiles.map((p) => [p.name, p.task?.letters ?? null]),
+    [
+      ['Ivy', ['a', 't']],
+      ['Leo', null],
+    ],
+  );
+  assert.deepEqual(plan.deleteKeys, ['picture:child:civy01:a', 'picture:child:civy01:b']);
+});
+
+test('restoring a whole backup replaces every child and every picture', () => {
+  const backup = parseBackup(encodeBackup(everythingBackup([ivy, leo], pictures, SAVED)));
+  const keys = [pictureKey('shared', 'b'), pictureKey({ child: 'cgone9' }, 'a')];
+  const plan = planRestore(backup, [{ ...leo, id: 'cgone9', name: 'Ava' }], keys);
+  assert.deepEqual(
+    plan.profiles.map((p) => p.name),
+    ['Ivy', 'Leo'],
+  );
+  assert.deepEqual(plan.deleteKeys, keys);
+  assert.equal(plan.pictures.length, 4);
+});
+
+test('a task is done once each of its letters is traced the set number of times', () => {
+  let task = setTask(['a', 't'], 2)!;
+  task = recordFinish(task, 'a');
+  task = recordFinish(task, 'b');
+  assert.equal(letterDone(task, 'a'), false);
+  task = recordFinish(task, 'a');
+  task = recordFinish(task, 'a');
+  assert.equal(task.done.a, 2);
+  assert.equal(task.done.b, undefined);
+  assert.equal(taskDone(task), false);
+  task = recordFinish(recordFinish(task, 't'), 't');
+  assert.equal(taskDone(task), true);
+});

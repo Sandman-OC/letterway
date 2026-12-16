@@ -294,3 +294,327 @@ button,
     border-top: 2px solid var(--line);
   }
 }
+
+/* Home: who is tracing, and the task */
+
+.home-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.home-head h1 {
+  margin-right: auto;
+}
+
+.ot-button {
+  min-height: 40px;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.task-done {
+  margin: 0;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: #eef5ea;
+  border: 3px solid var(--accent);
+  color: var(--accent);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.letter-tile-done {
+  border-color: var(--accent);
+  background: #f4faf1;
+}
+
+.ticks {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+}
+
+.tick {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.tick-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* OT area */
+
+.ot-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.ot-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ot-panel {
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ot-panel h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.ot-status {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.field input {
+  font: inherit;
+  font-size: 1.1rem;
+  min-height: 48px;
+  min-width: 16rem;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  color: var(--ink);
+}
+
+button.primary,
+.bar-button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+button.danger {
+  background: var(--over);
+  border-color: var(--over);
+  color: #fff;
+}
+
+button.danger-quiet {
+  color: var(--over);
+  align-self: flex-start;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.link {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+.confirm p {
+  margin: 0 0 10px;
+}
+
+.child-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.child-row {
+  width: 100%;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  text-align: left;
+}
+
+.child-row strong {
+  font-size: 1.15rem;
+  min-width: 8rem;
+}
+
+.badge {
+  margin-left: auto;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 999px;
+  padding: 2px 12px;
+  font-size: 0.85rem;
+}
+
+.picture-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.picture-tile {
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.picture-face {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100px;
+}
+
+.picture-face .letter-glyph {
+  height: 96px;
+}
+
+.set-picture {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.set-picture-behind {
+  opacity: 0.55;
+}
+
+.set-star {
+  width: 72px;
+  text-align: center;
+  font-size: 56px;
+  color: #f2b632;
+}
+
+.picture-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* PIN */
+
+.pin {
+  margin: 40px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.pin h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.pin-page .link {
+  align-self: center;
+}
+
+.pin-dots {
+  display: flex;
+  gap: 16px;
+}
+
+.pin-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+}
+
+.pin-dot-on {
+  background: var(--ink);
+}
+
+.pin-error {
+  color: var(--over);
+  margin: 0;
+}
+
+.pin-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 84px);
+  gap: 12px;
+}
+
+.pin-keys button {
+  height: 72px;
+  justify-content: center;
+  font-size: 1.6rem;
+}
+
+.picture-tile .row {
+  justify-content: center;
+}
+
+.picture-tile .row > * {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.95rem;
+}
+
+.ot-panel > button,
+.ot-panel > .bar-button {
+  align-self: flex-start;
+}
