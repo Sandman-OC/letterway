@@ -3,7 +3,7 @@
 // letter, per child ... with a shared default set behind it".
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { addChild, evidence, newDevice, openOtArea, PICTURES, pressPin, openCharacter, goHome, traceLetter } from './helpers.ts';
+import { addChild, evidence, gamesOff, newDevice, openOtArea, PICTURES, pressPin, openCharacter, goHome, traceLetter } from './helpers.ts';
 
 const STROKES: Record<string, number> = { a: 1, b: 1, t: 2 };
 
@@ -63,6 +63,7 @@ test("each child traces with their own picture for a letter, and the shared pict
   await page.getByRole('button', { name: 'Back' }).click();
 
   await addChild(page, 'Ivy');
+  await gamesOff(page);
   await page.getByRole('button', { name: "Ivy's pictures" }).click();
   await page.getByTestId('choose-picture-a').setInputFiles(PICTURES.apple);
   await expect(page.getByTestId('picture-tile-a')).toContainText('Own picture');
@@ -72,6 +73,7 @@ test("each child traces with their own picture for a letter, and the shared pict
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await addChild(page, 'Leo');
+  await gamesOff(page);
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: /^Ivy/ }).click();
   await page.getByRole('button', { name: 'Start tracing as Ivy' }).click();
@@ -104,6 +106,7 @@ test('the OT sets a task; the child sees only its letters and ticks each off', a
   await page.goto('/');
   await openOtArea(page);
   await addChild(page, 'Ivy');
+  await gamesOff(page);
   await page.getByText('a', { exact: true }).click();
   await page.getByText('t', { exact: true }).click();
   // The letter list has a numeral 2 too, so the times choice is found in its own group.

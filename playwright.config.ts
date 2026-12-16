@@ -17,6 +17,10 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     locale: 'en-AU',
     timezoneId: 'Australia/Sydney',
+    // A reward game covers the trace screen after every finished letter, so
+    // journeys about tracing start on a device whose tracing with no child
+    // chosen has games off. games.spec.ts starts from a fresh device instead.
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: 'settings', value: '{"games":false}' }] }] },
   },
   projects: [
     { name: 'ipad-webkit', use: { browserName: 'webkit' }, testIgnore: /(recording|sound)\.spec\.ts$/ },

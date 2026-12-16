@@ -113,6 +113,14 @@ export async function addChild(page: Page, name: string): Promise<void> {
   await page.locator('.bar-title', { hasText: name }).waitFor();
 }
 
+/**
+ * Turns the reward games off on the open child's page. A game covers the
+ * trace screen after a finished letter, so journeys about tracing leave it out.
+ */
+export async function gamesOff(page: Page): Promise<void> {
+  await page.getByRole('region', { name: 'Reward games' }).getByText('No games', { exact: true }).click();
+}
+
 /** Two 4:3 pictures, shaped like camera photos, that look nothing alike in a screenshot. */
 export const PICTURES = {
   apple: join(import.meta.dirname, 'fixtures', 'apple.png'),
