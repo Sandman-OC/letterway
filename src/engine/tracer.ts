@@ -6,7 +6,7 @@ import {
   type Point,
   type SampledStroke,
 } from './geometry.ts';
-import type { CharacterDef } from '../letters/victorian.ts';
+import type { Traceable } from '../letters/victorian.ts';
 
 export type PathWidth = 'wide' | 'medium' | 'thin';
 /** What leaving the path band does (PLAN.md, "How tracing works", rule 5). */
@@ -68,7 +68,7 @@ export class Tracer {
   phase: Phase = 'waiting';
   private last: Point | null = null;
 
-  constructor(letter: CharacterDef, options: TraceOptions) {
+  constructor(letter: Traceable, options: TraceOptions) {
     this.strokes = letter.strokes.map(sampleStroke);
     this.options = options;
   }

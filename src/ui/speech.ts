@@ -1,11 +1,11 @@
-import type { CharacterDef } from '../letters/victorian.ts';
+import type { Traceable } from '../letters/victorian.ts';
 
 /**
  * The words the device's voice says for a character. A lone lower-case
  * letter is read by some voices as a word ("a" as "uh"); its capital is read
  * as the letter's name, so lower-case letters are spoken as their capital.
  */
-export function spokenName(c: CharacterDef): string {
+export function spokenName(c: Traceable): string {
   return c.kind === 'lower' ? c.char.toUpperCase() : c.name;
 }
 

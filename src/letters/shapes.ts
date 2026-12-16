@@ -1,6 +1,6 @@
 import type { Point, Segment, StrokeDef } from '../engine/geometry.ts';
 import { upright } from './path.ts';
-import { findLetter, type CharacterDef, type LetterVariant } from './victorian.ts';
+import { findLetter, type CharacterDef, type LetterVariant, type Traceable } from './victorian.ts';
 
 // Pre-writing shapes, traced before letters. They follow the directions the
 // Victorian letters are built on (docs/victoria-letters.md): lines go top to
@@ -9,7 +9,7 @@ import { findLetter, type CharacterDef, type LetterVariant } from './victorian.t
 // up, upright (no slope); shapes sit between y -0.3 and 1.7, inside the
 // letters' descender to ascender box.
 
-const shape = (id: string, name: string, ...strokes: StrokeDef[]): CharacterDef => ({
+const shape = (id: string, name: string, ...strokes: StrokeDef[]): CharacterDef<'shape'> => ({
   char: `shape-${id}`,
   name,
   kind: 'shape',
@@ -56,7 +56,7 @@ function waves(): StrokeDef {
   return upright(path);
 }
 
-export const SHAPES: readonly CharacterDef[] = [
+export const SHAPES: readonly CharacterDef<'shape'>[] = [
   shape('down', 'line down', down),
   shape('across', 'line across', across),
   shape('circle', 'circle', round(0, 0.7, () => 0.85, ONE_O_CLOCK, 2 * Math.PI, 72, 3)),
@@ -89,6 +89,6 @@ export const SHAPES: readonly CharacterDef[] = [
 ];
 
 /** A letter, numeral or shape by its id, in the chosen form and hand where it has them. */
-export function findCharacter(char: string, variant?: LetterVariant): CharacterDef | undefined {
+export function findCharacter(char: string, variant?: LetterVariant): Traceable | undefined {
   return SHAPES.find((s) => s.char === char) ?? findLetter(char, variant);
 }

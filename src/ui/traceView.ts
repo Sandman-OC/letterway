@@ -1,13 +1,13 @@
 import { distance, indexAt, pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
 import type { Metrics } from '../engine/metrics.ts';
 import { finishedStampArcs, stampArcs, Tracer, type TraceEvent } from '../engine/tracer.ts';
-import type { CharacterDef } from '../letters/victorian.ts';
+import type { Traceable } from '../letters/victorian.ts';
 import type { Guide } from '../play/stars.ts';
 import type { LetterSize, Settings } from '../settings.ts';
 import { drawDemoHand } from './demoHand.ts';
 
 export interface TraceViewOptions {
-  letter: CharacterDef;
+  letter: Traceable;
   settings: Settings;
   /** The path width and guide for this tracing; defaults to the settings' own. */
   rule?: { pathWidth: Settings['pathWidth']; guide: Guide };
