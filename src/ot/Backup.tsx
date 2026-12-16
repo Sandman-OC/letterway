@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { allAttempts, loadAttempts } from '../storage/attempts.ts';
 import { allPictures } from '../storage/pictures.ts';
 import { restoreBackup } from '../storage/profiles.ts';
+import { allRecordings, loadWordLists } from '../storage/words.ts';
+import type { WordList } from '../words/model.ts';
 import { backupFileName, BackupError, childBackup, encodeBackup, everythingBackup, parseBackup, type Backup } from './backup.ts';
 import type { Profile } from './model.ts';
 import { sendFile } from './share.ts';
@@ -34,7 +36,11 @@ export function useSendBackup() {
 }
 
 export function saveChildFile(profile: Profile) {
-  return async () => childBackup(profile, await allPictures(), await loadAttempts(profile.id), new Date());
+  return async () => childBackup(profile, await allPictures(), await loadAttempts(profile.id), new Date(), await deviceWords());
+}
+
+async function deviceWords() {
+  return { wordLists: await loadWordLists(), recordings: await allRecordings() };
 }
 
 const day = (iso: string) => {
@@ -44,7 +50,23 @@ const day = (iso: string) => {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function BackupPage({ profiles, onRestored, onBack }: { profiles: Profile[]; onRestored: (p: Profile[]) => void; onBack: () => void }) {
+/** "2 children and 3 pictures", with "1 word list" too when the file has any. */
+function holds(backup: Backup, withChildren: boolean): string {
+  const parts = [
+    ...(withChildren ? [count(backup.profiles.length, 'child', 'children')] : []),
+    count(backup.pictures.length, 'picture', 'pictures'),
+    ...(backup.wordLists.length > 0 ? [count(backup.wordLists.length, 'word list', 'word lists')] : []),
+  ];
+  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+interface BackupPageProps {
+  profiles: Profile[];
+  onRestored: (restored: { profiles: Profile[]; wordLists: WordList[] }) => void;
+  onBack: () => void;
+}
+
+export function BackupPage({ profiles, onRestored, onBack }: BackupPageProps) {
   const saver = useSendBackup();
   const [opened, setOpened] = useState<Backup | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -66,8 +88,8 @@ export function BackupPage({ profiles, onRestored, onBack }: { profiles: Profile
     setMessage({
       text:
         backup.kind === 'everything'
-          ? `Restored ${count(backup.profiles.length, 'child', 'children')} and ${count(backup.pictures.length, 'picture', 'pictures')}.`
-          : `Added ${backup.profiles[0]!.name} with ${count(backup.pictures.length, 'picture', 'pictures')}.`,
+          ? `Restored ${holds(backup, true)}.`
+          : `Added ${backup.profiles[0]!.name} with ${holds(backup, false)}.`,
     });
   };
 
@@ -76,8 +98,8 @@ export function BackupPage({ profiles, onRestored, onBack }: { profiles: Profile
     confirm = (
       <div className="ot-panel confirm" role="group" aria-label="Restore this backup">
         <p>
-          This backup holds {count(opened.profiles.length, 'child', 'children')} and {count(opened.pictures.length, 'picture', 'pictures')}
-          {day(opened.savedAt)}. Restoring it <strong>replaces every child and picture on this device</strong>.
+          This backup holds {holds(opened, true)}
+          {day(opened.savedAt)}. Restoring it <strong>replaces every child, picture, word list and recording on this device</strong>.
         </p>
         <div className="row">
           <button type="button" className="danger" onClick={() => void restore(opened)}>
@@ -95,7 +117,7 @@ export function BackupPage({ profiles, onRestored, onBack }: { profiles: Profile
     confirm = (
       <div className="ot-panel confirm" role="group" aria-label="Restore this child">
         <p>
-          This is {child.name}'s file, with {count(opened.pictures.length, 'picture', 'pictures')}
+          This is {child.name}'s file, with {holds(opened, false)}
           {day(opened.savedAt)}.{' '}
           {here ? `${here.name} is already on this device; their task, settings and own pictures will be replaced.` : 'The other children on this device stay as they are.'}
         </p>
@@ -123,10 +145,10 @@ export function BackupPage({ profiles, onRestored, onBack }: { profiles: Profile
         <section className="ot-panel">
           <h2>Save a backup</h2>
           <p className="hint">
-            One file with every child, their tasks, settings and saved tracings, and all pictures. Keep it in Files or send it to yourself, so nothing is lost if
+            One file with every child, their tasks, settings and saved tracings, all pictures, and the word lists with their recordings. Keep it in Files or send it to yourself, so nothing is lost if
             this device's storage is cleared. The PIN is not saved in it.
           </p>
-          <button type="button" className="primary" onClick={() => void saver.make(async () => everythingBackup(profiles, await allPictures(), await allAttempts(), new Date()))}>
+          <button type="button" className="primary" onClick={() => void saver.make(async () => everythingBackup(profiles, await allPictures(), await allAttempts(), new Date(), await deviceWords()))}>
             Save everything to a file
           </button>
           {saver.view}

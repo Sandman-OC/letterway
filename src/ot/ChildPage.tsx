@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { VICTORIAN_LETTERS } from '../letters/victorian.ts';
 import { SettingsPanel } from '../ui/SettingsPanel.tsx';
 import { saveChildFile, useSendBackup } from './Backup.tsx';
+import type { WordList } from '../words/model.ts';
 import { clearProgress, describeTask, setTask, TASK_TIMES, type Profile } from './model.ts';
 
 interface Props {
   profile: Profile;
+  wordLists: WordList[];
   tracing: boolean;
   onChange: (p: Profile) => void;
   onTraceAs: () => void;
@@ -69,7 +71,32 @@ function TaskEditor({ profile, onChange }: { profile: Profile; onChange: (p: Pro
   );
 }
 
-export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, onWorksheets, onReport, onDelete, onBack }: Props) {
+/** Which of the OT's word lists the child sees, beside their letters. */
+function WordListChoice({ profile, lists, onChange }: { profile: Profile; lists: WordList[]; onChange: (p: Profile) => void }) {
+  const given = profile.wordLists ?? [];
+  const toggle = (id: string) =>
+    onChange({ ...profile, wordLists: given.includes(id) ? given.filter((g) => g !== id) : [...given, id] });
+  return (
+    <section className="ot-panel">
+      <h2>Word lists</h2>
+      {lists.length === 0 ? (
+        <p className="hint">Make word lists under Word lists on the OT area's front page, then give them to {profile.name} here.</p>
+      ) : (
+        <fieldset className="choice-group">
+          <legend>Lists {profile.name} traces</legend>
+          {lists.map((l) => (
+            <label key={l.id} className={given.includes(l.id) ? 'chip chip-on' : 'chip'}>
+              <input type="checkbox" checked={given.includes(l.id)} onChange={() => toggle(l.id)} />
+              {l.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </section>
+  );
+}
+
+export function ChildPage({ profile, wordLists, tracing, onChange, onTraceAs, onPictures, onWorksheets, onReport, onDelete, onBack }: Props) {
   const [name, setName] = useState(profile.name);
   const [deleting, setDeleting] = useState(false);
   const saver = useSendBackup();
@@ -110,6 +137,7 @@ export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, o
           </form>
         </section>
         <TaskEditor key={profile.id} profile={profile} onChange={onChange} />
+        <WordListChoice profile={profile} lists={wordLists} onChange={onChange} />
         <section className="ot-panel">
           <h2>Tracing settings</h2>
           <SettingsPanel settings={profile.settings} onChange={(settings) => onChange({ ...profile, settings })} showLock />
@@ -128,7 +156,7 @@ export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, o
             </button>
           </div>
           {saver.view}
-          <p className="hint">The child's file carries their task, settings, pictures and saved tracings to another device, such as their family's iPad.</p>
+          <p className="hint">The child's file carries their task, settings, pictures, saved tracings and word lists to another device, such as their family's iPad.</p>
         </section>
         <section className="ot-panel">
           {deleting ? (

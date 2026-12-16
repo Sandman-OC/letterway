@@ -11,6 +11,8 @@ import { describeTask, newProfile, type PictureOwner, type Profile } from './mod
 import { PictureSet } from './PictureSet.tsx';
 import { PinGate } from './PinGate.tsx';
 import { WorksheetPage } from '../worksheets/WorksheetPage.tsx';
+import type { WordList } from '../words/model.ts';
+import { WordListsPage } from '../words/WordListsPage.tsx';
 
 type Page =
   | { name: 'locked' }
@@ -18,6 +20,7 @@ type Page =
   | { name: 'child'; id: string }
   | { name: 'pictures'; owner: PictureOwner; back: Page }
   | { name: 'backup' }
+  | { name: 'word-lists' }
   | { name: 'worksheets'; child: string | null; back: Page }
   /** `owner` is a child's id, or GUEST for tracing with no child chosen. */
   | { name: 'report'; owner: string; back: Page }
@@ -30,12 +33,14 @@ interface Props {
   guestSettings: Settings;
   onGuestSettings: (s: Settings) => void;
   onProfiles: (profiles: Profile[]) => void;
+  wordLists: WordList[];
+  onWordLists: (lists: WordList[]) => void;
   onActive: (id: string | null) => void;
   onClose: () => void;
 }
 
 /** Everything the OT sets up, behind the PIN. The child sees only the result. */
-export function OtArea({ profiles, active, guestSettings, onGuestSettings, onProfiles, onActive, onClose }: Props) {
+export function OtArea({ profiles, active, guestSettings, onGuestSettings, onProfiles, wordLists, onWordLists, onActive, onClose }: Props) {
   const [page, setPage] = useState<Page>({ name: 'locked' });
   const [adding, setAdding] = useState('');
 
@@ -66,7 +71,20 @@ export function OtArea({ profiles, active, guestSettings, onGuestSettings, onPro
   }
 
   if (page.name === 'backup') {
-    return <BackupPage profiles={profiles} onRestored={onProfiles} onBack={() => setPage({ name: 'children' })} />;
+    return (
+      <BackupPage
+        profiles={profiles}
+        onRestored={(restored) => {
+          onProfiles(restored.profiles);
+          onWordLists(restored.wordLists);
+        }}
+        onBack={() => setPage({ name: 'children' })}
+      />
+    );
+  }
+
+  if (page.name === 'word-lists') {
+    return <WordListsPage lists={wordLists} onLists={onWordLists} onBack={() => setPage({ name: 'children' })} />;
   }
 
   // A child no longer on this device falls through to the list of children.
@@ -75,6 +93,7 @@ export function OtArea({ profiles, active, guestSettings, onGuestSettings, onPro
     return (
       <ChildPage
         profile={profile}
+        wordLists={wordLists}
         tracing={active === profile.id}
         onChange={(p) => onProfiles(profiles.map((q) => (q.id === p.id ? p : q)))}
         onTraceAs={() => {
@@ -159,10 +178,13 @@ export function OtArea({ profiles, active, guestSettings, onGuestSettings, onPro
           </button>
         </section>
         <section className="ot-panel">
-          <h2>Pictures, worksheets and files</h2>
+          <h2>Pictures, words, worksheets and files</h2>
           <div className="row">
             <button type="button" onClick={() => setPage({ name: 'pictures', owner: 'shared', back: { name: 'children' } })}>
               Shared pictures
+            </button>
+            <button type="button" onClick={() => setPage({ name: 'word-lists' })}>
+              Word lists
             </button>
             <button type="button" onClick={() => setPage({ name: 'worksheets', child: null, back: { name: 'children' } })}>
               Worksheets

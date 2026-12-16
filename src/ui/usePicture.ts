@@ -35,22 +35,29 @@ export function useOwnPictureUrl(owner: PictureOwner, char: string, version = 0)
 }
 
 /**
- * The picture stamped along `char`'s trail for `child`, decoded once to an
- * ImageBitmap so stamping it costs a copy, not a decode. Falls back to the
- * built-in star.
+ * The pictures stamped along the trail of each of `chars` for `child` (one
+ * character, or each letter of a word), decoded once to ImageBitmaps so
+ * stamping costs a copy, not a decode. Characters without a picture get the
+ * built-in star. `source` is where the first character's picture came from.
  */
-export function usePictureBitmap(child: string | null, char: string) {
-  const [state, setState] = useState<{ bitmap: ImageBitmap; source: PictureSource } | null>(null);
+export function usePictureBitmaps(child: string | null, chars: readonly string[]) {
+  const [state, setState] = useState<{ bitmaps: Map<string, ImageBitmap>; source: PictureSource } | null>(null);
+  const key = chars.join(' ');
   useEffect(() => {
     let live = true;
     (async () => {
-      const { blob, source } = await resolvePicture(child, char).catch(() => ({ blob: undefined, source: 'star' as const }));
-      const bitmap = blob ? await roundPicture(blob) : await defaultPicture(char);
-      if (live) setState({ bitmap, source });
+      const bitmaps = new Map<string, ImageBitmap>();
+      let first: PictureSource | null = null;
+      for (const char of chars) {
+        const { blob, source } = await resolvePicture(child, char).catch(() => ({ blob: undefined, source: 'star' as const }));
+        bitmaps.set(char, blob ? await roundPicture(blob) : await defaultPicture(char));
+        first ??= source;
+      }
+      if (live) setState({ bitmaps, source: first ?? 'star' });
     })();
     return () => {
       live = false;
     };
-  }, [child, char]);
+  }, [child, key]);
   return state;
 }

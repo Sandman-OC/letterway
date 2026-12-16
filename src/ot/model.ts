@@ -18,6 +18,8 @@ export interface Profile {
   task: Task | null;
   /** Stars per character. Files from before stars existed have none. */
   progress?: Progress;
+  /** Ids of the word lists the OT gave the child. Files from before word lists existed have none. */
+  wordLists?: string[];
 }
 
 /** Whose picture set a picture belongs to: the shared default set, or one child's. */

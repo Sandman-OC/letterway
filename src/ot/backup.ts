@@ -1,6 +1,7 @@
 import { readProgress } from '../play/stars.ts';
 import { attemptPrefix, GUEST, readAttempts, type Attempt } from '../reports/attempt.ts';
 import { DEFAULT_SETTINGS, type Settings } from '../settings.ts';
+import { listsFor, readRecordingKey, type WordList } from '../words/model.ts';
 import { readPictureKey, type PictureOwner, type Profile, type Task } from './model.ts';
 
 /** A picture as it is kept: the bytes of a small PNG, for one character of one set. */
@@ -11,12 +12,27 @@ export interface PictureRecord {
   bytes: Uint8Array;
 }
 
+/** The OT's recording of one word, as it is kept. */
+export interface RecordingRecord {
+  word: string;
+  type: string;
+  bytes: Uint8Array;
+}
+
+/** The word lists and recordings a backup carries beside the children and pictures. */
+export interface WordsPart {
+  wordLists: WordList[];
+  recordings: RecordingRecord[];
+}
+
+const NO_WORDS: WordsPart = { wordLists: [], recordings: [] };
+
 /**
  * Everything a backup file holds. `everything` restores a whole device;
  * `child` carries one child to another device and is added beside the
  * children already there. The OT's PIN is never written to a file.
  */
-export interface Backup {
+export interface Backup extends WordsPart {
   kind: 'everything' | 'child';
   savedAt: string;
   profiles: Profile[];
@@ -33,28 +49,34 @@ export class BackupError extends Error {}
 const sameOwner = (a: PictureOwner, b: PictureOwner) =>
   a === 'shared' || b === 'shared' ? a === b : a.child === b.child;
 
-export function everythingBackup(profiles: Profile[], pictures: PictureRecord[], attempts: Attempt[], savedAt: Date): Backup {
-  return { kind: 'everything', savedAt: savedAt.toISOString(), profiles, pictures, attempts };
+export function everythingBackup(profiles: Profile[], pictures: PictureRecord[], attempts: Attempt[], savedAt: Date, words: WordsPart = NO_WORDS): Backup {
+  return { kind: 'everything', savedAt: savedAt.toISOString(), profiles, pictures, attempts, ...words };
 }
 
 /**
  * One child's file. The shared pictures the child sees, for letters without a
  * picture of their own, are written as the child's own, so the child sees the
  * same pictures on a family's iPad without replacing that iPad's shared set.
+ * The word lists the OT gave the child go with them, with the recordings of
+ * their words.
  */
-export function childBackup(profile: Profile, pictures: PictureRecord[], attempts: Attempt[], savedAt: Date): Backup {
+export function childBackup(profile: Profile, pictures: PictureRecord[], attempts: Attempt[], savedAt: Date, words: WordsPart = NO_WORDS): Backup {
   const owner: PictureOwner = { child: profile.id };
   const own = pictures.filter((p) => sameOwner(p.owner, owner));
   const ownChars = new Set(own.map((p) => p.char));
   const shared = pictures
     .filter((p) => p.owner === 'shared' && !ownChars.has(p.char))
     .map((p) => ({ ...p, owner }));
+  const wordLists = listsFor(words.wordLists, profile.wordLists);
+  const used = new Set(wordLists.flatMap((l) => l.words));
   return {
     kind: 'child',
     savedAt: savedAt.toISOString(),
     profiles: [profile],
     pictures: [...own, ...shared],
     attempts: attempts.filter((a) => a.owner === profile.id),
+    wordLists,
+    recordings: words.recordings.filter((r) => used.has(r.word)),
   };
 }
 
@@ -89,6 +111,8 @@ export function encodeBackup(backup: Backup): string {
     profiles: backup.profiles,
     pictures: backup.pictures.map((p) => ({ owner: p.owner, char: p.char, type: p.type, data: toBase64(p.bytes) })),
     attempts: backup.attempts,
+    wordLists: backup.wordLists,
+    recordings: backup.recordings.map((r) => ({ word: r.word, type: r.type, data: toBase64(r.bytes) })),
   });
 }
 
@@ -138,7 +162,27 @@ function readProfile(raw: unknown): Profile {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id || raw.id === 'shared' || typeof raw.name !== 'string') {
     throw new BackupError('A child in this file is damaged.');
   }
-  return { id: raw.id, name: raw.name, settings: readSettings(raw.settings), task: readTask(raw.task), progress: readProgress(raw.progress) };
+  const profile: Profile = { id: raw.id, name: raw.name, settings: readSettings(raw.settings), task: readTask(raw.task), progress: readProgress(raw.progress) };
+  if (Array.isArray(raw.wordLists)) profile.wordLists = raw.wordLists.filter((id): id is string => typeof id === 'string');
+  return profile;
+}
+
+function readWordList(raw: unknown): WordList {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.name !== 'string' || !Array.isArray(raw.words)) {
+    throw new BackupError('A word list in this file is damaged.');
+  }
+  return { id: raw.id, name: raw.name, words: raw.words.filter((w): w is string => typeof w === 'string' && w.length > 0) };
+}
+
+function readRecording(raw: unknown): RecordingRecord {
+  if (!isRecord(raw) || typeof raw.word !== 'string' || !raw.word || typeof raw.type !== 'string' || typeof raw.data !== 'string') {
+    throw new BackupError('A recording in this file is damaged.');
+  }
+  try {
+    return { word: raw.word, type: raw.type, bytes: fromBase64(raw.data) };
+  } catch {
+    throw new BackupError('A recording in this file is damaged.');
+  }
 }
 
 function readOwner(raw: unknown, ids: Set<string>): PictureOwner {
@@ -180,7 +224,12 @@ export function parseBackup(text: string): Backup {
   // Files saved before reports existed have no attempts.
   const owners = kind === 'everything' ? new Set([...ids, GUEST]) : ids;
   const attempts = readAttempts(raw.attempts, owners);
-  return { kind, savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '', profiles, pictures, attempts };
+  // Files saved before word lists existed have none.
+  const wordLists = Array.isArray(raw.wordLists) ? raw.wordLists.map(readWordList) : [];
+  const recordings = Array.isArray(raw.recordings) ? raw.recordings.map(readRecording) : [];
+  const listIds = new Set(wordLists.map((l) => l.id));
+  for (const p of profiles) if (p.wordLists) p.wordLists = p.wordLists.filter((id) => listIds.has(id));
+  return { kind, savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '', profiles, pictures, attempts, wordLists, recordings };
 }
 
 export interface RestorePlan {
@@ -188,20 +237,27 @@ export interface RestorePlan {
   profiles: Profile[];
   pictures: PictureRecord[];
   attempts: Attempt[];
-  /** Picture and attempt keys to delete before the file's are written. */
+  /** The full list of word lists after the restore. */
+  wordLists: WordList[];
+  recordings: RecordingRecord[];
+  /** Picture, attempt and recording keys to delete before the file's are written. */
   deleteKeys: string[];
 }
 
 /**
  * What restoring `backup` does to a device holding `current` children and
- * pictures under `pictureKeys`. A whole backup replaces every child and
- * picture. A child's file adds that child, or replaces the same child
- * brought back from an earlier file, and leaves everyone else alone.
+ * `lists`, with its pictures, attempts and recordings under `keys`. A whole
+ * backup replaces every child, picture, word list and recording. A child's
+ * file adds that child, or replaces the same child brought back from an
+ * earlier file, and leaves everyone else alone. Its word lists are added, or
+ * replace the same lists, and its recordings replace the device's recordings
+ * of the same words.
  */
-export function planRestore(backup: Backup, current: Profile[], keys: string[]): RestorePlan {
-  const { pictures, attempts } = backup;
+export function planRestore(backup: Backup, current: Profile[], keys: string[], lists: WordList[] = []): RestorePlan {
+  const { pictures, attempts, recordings } = backup;
   if (backup.kind === 'everything') {
-    return { profiles: backup.profiles, pictures, attempts, deleteKeys: keys.filter((k) => readPictureKey(k) || k.startsWith('attempt:')) };
+    const deleteKeys = keys.filter((k) => readPictureKey(k) || k.startsWith('attempt:') || readRecordingKey(k) !== null);
+    return { profiles: backup.profiles, pictures, attempts, wordLists: backup.wordLists, recordings, deleteKeys };
   }
   const child = backup.profiles[0]!;
   const at = current.findIndex((p) => p.id === child.id);
@@ -211,5 +267,8 @@ export function planRestore(backup: Backup, current: Profile[], keys: string[]):
     const read = readPictureKey(k);
     return read !== null && read.owner !== 'shared' && read.owner.child === child.id;
   });
-  return { profiles, pictures, attempts, deleteKeys };
+  const incoming = new Map(backup.wordLists.map((l) => [l.id, l]));
+  const kept = lists.map((l) => incoming.get(l.id) ?? l);
+  const added = backup.wordLists.filter((l) => !lists.some((m) => m.id === l.id));
+  return { profiles, pictures, attempts, wordLists: [...kept, ...added], recordings, deleteKeys };
 }

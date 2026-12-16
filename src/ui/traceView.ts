@@ -13,6 +13,8 @@ export interface TraceViewOptions {
   /** The path width and guide for this tracing; defaults to the settings' own. */
   rule?: { pathWidth: Settings['pathWidth']; guide: Guide };
   picture: ImageBitmap;
+  /** A picture per stroke, overriding `picture`: a word stamps each letter's own. */
+  strokePictures?: ImageBitmap[];
   metrics?: Metrics;
   /** Speed check scribble: a pencil line follows the pen anywhere, with no tracing rules. */
   freeDraw?: boolean;
@@ -501,27 +503,29 @@ export class TraceView {
     }
     const size = this.stampSize();
     const spacing = (size * 0.85) / this.scale;
-    const stamp = (p: Point) => {
+    const stamp = (p: Point, stroke: number) => {
       const q = this.toScreen(p);
-      ctx.drawImage(this.opts.picture, q.x - size / 2, q.y - size / 2, size, size);
+      const picture = this.opts.strokePictures?.[stroke] ?? this.opts.picture;
+      ctx.drawImage(picture, q.x - size / 2, q.y - size / 2, size, size);
     };
     if (full) {
       for (let i = 0; i < t.strokeIndex && i < t.strokes.length; i++) {
         const s = t.strokes[i]!;
-        if (this.onModel) for (const a of finishedStampArcs(s.length, spacing)) stamp(pointAt(s, a));
-        else for (const p of stampsAlong(this.fingerLine(i), spacing)) stamp(p);
+        if (this.onModel) for (const a of finishedStampArcs(s.length, spacing)) stamp(pointAt(s, a), i);
+        else for (const p of stampsAlong(this.fingerLine(i), spacing)) stamp(p, i);
       }
     }
     const s = t.stroke;
     if (!s || (t.progress === 0 && t.phase !== 'drawing')) return;
+    const i = t.strokeIndex;
     // A stroke only grows between full redraws, so only new stamps are drawn.
     if (this.onModel) {
       const arcs = stampArcs(t.progress, spacing);
-      for (let i = this.stamped; i < arcs.length; i++) stamp(pointAt(s, arcs[i]!));
+      for (let k = this.stamped; k < arcs.length; k++) stamp(pointAt(s, arcs[k]!), i);
       this.stamped = arcs.length;
     } else {
-      const at = stampsAlong(this.fingerLine(t.strokeIndex), spacing);
-      for (let i = this.stamped; i < at.length; i++) stamp(at[i]!);
+      const at = stampsAlong(this.fingerLine(i), spacing);
+      for (let k = this.stamped; k < at.length; k++) stamp(at[k]!, i);
       this.stamped = at.length;
     }
   }

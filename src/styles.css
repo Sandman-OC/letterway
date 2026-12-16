@@ -1335,3 +1335,82 @@ button.link {
 .report-summary {
   margin: 0;
 }
+
+/* Words: the OT's word lists, the child's lists and word tiles */
+
+.activity-words {
+  background: #d9466f;
+}
+
+.task-words {
+  align-self: center;
+  margin-top: 18px;
+}
+
+.word-list-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  justify-content: center;
+  padding: 12px 0;
+}
+
+.word-list-buttons .hint {
+  color: #fff;
+}
+
+.word-tiles .letter-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.word-tiles .letter-glyph {
+  height: 110px;
+}
+
+.field-wide textarea {
+  font: inherit;
+  font-size: 1.1rem;
+  min-width: min(32rem, 100%);
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  color: var(--ink);
+}
+
+.word-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.word-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+}
+
+.word-face .letter-glyph {
+  height: 64px;
+}
+
+.word-recorded {
+  min-width: 7rem;
+  color: var(--muted);
+}
+
+.word-row .row {
+  margin-left: auto;
+  align-items: center;
+}
+
+.word-row .ot-status {
+  flex-basis: 100%;
+  margin: 0;
+}

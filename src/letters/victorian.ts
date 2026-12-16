@@ -11,7 +11,7 @@ export interface LetterVariant {
   hand: Hand;
 }
 
-export interface CharacterDef<K extends CharacterKind | 'shape' = CharacterKind> {
+export interface CharacterDef<K extends CharacterKind | 'shape' | 'word' = CharacterKind> {
   char: string;
   /** Spoken and shown name. */
   name: string;
@@ -19,8 +19,11 @@ export interface CharacterDef<K extends CharacterKind | 'shape' = CharacterKind>
   strokes: StrokeDef[];
 }
 
-/** Anything a child can trace: a Victorian character or a pre-writing shape (letters/shapes.ts). */
-export type Traceable = CharacterDef<CharacterKind | 'shape'>;
+/**
+ * Anything a child can trace: a Victorian character, a pre-writing shape
+ * (letters/shapes.ts) or a word (letters/words.ts).
+ */
+export type Traceable = CharacterDef<CharacterKind | 'shape' | 'word'>;
 
 export const RIGHT_UNJOINED: LetterVariant = { form: 'unjoined', hand: 'right' };
 

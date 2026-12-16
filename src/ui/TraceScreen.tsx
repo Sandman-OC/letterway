@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { findCharacter } from '../letters/shapes.ts';
 import { STAR_COUNT, tracingRule, type Finish, type StarRecord, type StepRule } from '../play/stars.ts';
 import { GUEST, newAttemptId, type Attempt, type AttemptRecorder } from '../reports/attempt.ts';
+import type { WordDef } from '../letters/words.ts';
 import type { Settings } from '../settings.ts';
 import { saveAttempt } from '../storage/attempts.ts';
 import { SettingsSheet } from './SettingsSheet.tsx';
 import { say, spokenName } from './speech.ts';
 import { TraceView } from './traceView.ts';
-import { usePictureBitmap } from './usePicture.ts';
+import { usePictureBitmaps } from './usePicture.ts';
+import { sayWord } from '../words/audio.ts';
 
 declare global {
   interface Window {
@@ -74,7 +76,11 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   const fiveStars = settings.mode === 'five-stars';
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<TraceView | null>(null);
-  const picture = usePictureBitmap(child, char);
+  // A word stamps each letter's own picture along that letter's strokes.
+  const word = letter.kind === 'word' ? (letter as WordDef) : null;
+  const pictureChars = useMemo(() => (word ? [...new Set(word.strokeLetters)] : [char]), [word, char]);
+  const picture = usePictureBitmaps(child, pictureChars);
+  const sayIt = () => (word ? void sayWord(word.name) : say(spokenName(letter)));
   const finished = useRef(onFinished);
   finished.current = onFinished;
   // The 5 stars step this tracing uses. It moves on only when the child asks
@@ -92,7 +98,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
 
   // Said once as the character opens; the name button says it again.
   useEffect(() => {
-    if (settings.sayNames) say(spokenName(letter));
+    if (settings.sayNames) sayIt();
   }, [char]);
 
   useEffect(() => {
@@ -103,7 +109,8 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       letter,
       settings,
       rule,
-      picture: picture.bitmap,
+      picture: picture.bitmaps.get(pictureChars[0]!)!,
+      strokePictures: word?.strokeLetters.map((c) => picture.bitmaps.get(c)!),
       onEvent: (e) => {
         if (e.type !== 'letter-done') return;
         const finish = finished.current(char);
@@ -149,7 +156,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
         <button type="button" onClick={onBack}>
           Back
         </button>
-        <button type="button" className="name-button" onClick={() => say(spokenName(letter))} aria-label={`Say ${letter.name}`}>
+        <button type="button" className="name-button" onClick={sayIt} aria-label={`Say ${letter.name}`}>
           <span aria-hidden="true">🔊</span> {letter.name}
         </button>
         {fiveStars && <Stars earned={earned} label={`${earned} of ${STAR_COUNT} stars`} />}

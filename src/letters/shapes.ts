@@ -1,6 +1,7 @@
 import type { Point, Segment, StrokeDef } from '../engine/geometry.ts';
 import { upright } from './path.ts';
 import { findLetter, type CharacterDef, type LetterVariant, type Traceable } from './victorian.ts';
+import { findWord, WORD_PREFIX } from './words.ts';
 
 // Pre-writing shapes, traced before letters. They follow the directions the
 // Victorian letters are built on (docs/victoria-letters.md): lines go top to
@@ -88,7 +89,8 @@ export const SHAPES: readonly CharacterDef<'shape'>[] = [
   shape('spiral', 'spiral', round(0, 0.7, (t) => 0.12 + 0.78 * t, ONE_O_CLOCK, 4 * Math.PI, 120, 4)),
 ];
 
-/** A letter, numeral or shape by its id, in the chosen form and hand where it has them. */
+/** A letter, numeral, shape or word by its id, in the chosen form and hand where it has them. */
 export function findCharacter(char: string, variant?: LetterVariant): Traceable | undefined {
+  if (char.startsWith(WORD_PREFIX)) return findWord(char.slice(WORD_PREFIX.length), variant);
   return SHAPES.find((s) => s.char === char) ?? findLetter(char, variant);
 }

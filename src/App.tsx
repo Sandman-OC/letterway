@@ -13,6 +13,9 @@ import { SettingsSheet } from './ui/SettingsSheet.tsx';
 import { usePictureUrl } from './ui/usePicture.ts';
 import { LetterGlyph } from './ui/LetterGlyph.tsx';
 import { CheckScreen } from './ui/CheckScreen.tsx';
+import { wordId } from './letters/words.ts';
+import { loadWordLists, saveWordLists } from './storage/words.ts';
+import { listsFor, type WordList } from './words/model.ts';
 
 type ActivityId = 'shapes' | 'lower' | 'capital' | 'numeral';
 
@@ -34,6 +37,9 @@ const ACTIVITIES: Activity[] = [
 type Screen =
   | { name: 'home' }
   | { name: 'picker'; activity: ActivityId }
+  /** The word lists the child sees, to pick one from. */
+  | { name: 'word-lists' }
+  | { name: 'words'; list: string }
   /** `list` is the row the character was picked from, for Next; `back` is where Back goes. */
   | { name: 'trace'; char: string; list: string[]; back: Screen }
   | { name: 'speed' }
@@ -50,6 +56,7 @@ export function App({ status }: { status: AppStatus }) {
   const [guestSettings, setGuestSettings] = useState<Settings>(loadSettings);
   const [guestProgress, setGuestProgress] = useState<Progress>(loadGuestProgress);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
+  const [wordLists, setWordLists] = useState<WordList[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(loadActiveChild);
   const [sheet, setSheet] = useState(false);
 
@@ -60,6 +67,7 @@ export function App({ status }: { status: AppStatus }) {
       .catch(() => undefined)
       .then(loadProfiles)
       .then(setProfiles, () => setProfiles([]));
+    void loadWordLists().then(setWordLists, () => setWordLists([]));
   }, []);
 
   const child = profiles?.find((p) => p.id === activeId) ?? null;
@@ -75,10 +83,21 @@ export function App({ status }: { status: AppStatus }) {
     setActiveId(id);
     saveActiveChild(id);
   };
+  const changeWordLists = (next: WordList[]) => {
+    setWordLists(next);
+    void saveWordLists(next);
+  };
   const changeSettings = (s: Settings) => (child ? changeChild({ ...child, settings: s }) : setGuestSettings(s));
   const home = () => setScreen({ name: 'home' });
 
-  if (profiles === null) return null;
+  if (profiles === null || wordLists === null) return null;
+  // A child sees the lists the OT gave them; with no child chosen, every list.
+  // Words a newer build's file allows but this build cannot draw are left out.
+  const shownLists = (child ? listsFor(wordLists, child.wordLists) : wordLists)
+    .map((l) => ({ ...l, words: l.words.filter((w) => findCharacter(wordId(w))) }))
+    .filter((l) => l.words.length > 0);
+  const openWords = () =>
+    setScreen(shownLists.length === 1 ? { name: 'words', list: shownLists[0]!.id } : { name: 'word-lists' });
 
   if (screen.name === 'ot') {
     return (
@@ -88,6 +107,8 @@ export function App({ status }: { status: AppStatus }) {
         guestSettings={guestSettings}
         onGuestSettings={setGuestSettings}
         onProfiles={changeProfiles}
+        wordLists={wordLists}
+        onWordLists={changeWordLists}
         onActive={changeActive}
         onClose={home}
       />
@@ -154,6 +175,48 @@ export function App({ status }: { status: AppStatus }) {
     </div>
   );
 
+  if (screen.name === 'word-lists' && shownLists.length > 0) {
+    return (
+      <main className="home">
+        <header className="home-head">
+          <button type="button" onClick={home}>
+            Back
+          </button>
+          <h1>Words</h1>
+          {gear}
+        </header>
+        <nav className="word-list-buttons" aria-label="Word lists">
+          {shownLists.map((l) => (
+            <button key={l.id} type="button" className="activity activity-words" onClick={() => setScreen({ name: 'words', list: l.id })}>
+              <span className="activity-title">{l.name}</span>
+              <span className="hint">{l.words.length === 1 ? '1 word' : `${l.words.length} words`}</span>
+            </button>
+          ))}
+        </nav>
+        {settingsSheet}
+      </main>
+    );
+  }
+
+  const wordsList = screen.name === 'words' ? shownLists.find((l) => l.id === screen.list) : undefined;
+  if (wordsList) {
+    return (
+      <main className="home">
+        <header className="home-head">
+          <button type="button" onClick={() => (shownLists.length > 1 ? setScreen({ name: 'word-lists' }) : home())}>
+            Back
+          </button>
+          <h1>{wordsList.name}</h1>
+          {gear}
+        </header>
+        <section aria-label={wordsList.name} className="word-tiles">
+          {tiles(wordsList.words.map(wordId), null)}
+        </section>
+        {settingsSheet}
+      </main>
+    );
+  }
+
   if (screen.name === 'picker') {
     const activity = ACTIVITIES.find((a) => a.id === screen.activity)!;
     return (
@@ -191,6 +254,14 @@ export function App({ status }: { status: AppStatus }) {
             </p>
           )}
           <section aria-label="Task">{tiles(taskLetters, task)}</section>
+          {shownLists.length > 0 && (
+            <button type="button" className="activity activity-words task-words" onClick={openWords}>
+              <span className="activity-face" aria-hidden="true">
+                cat
+              </span>
+              <span className="activity-title">Words</span>
+            </button>
+          )}
         </>
       ) : (
         <nav className="activities" aria-label="Activities">
@@ -202,6 +273,14 @@ export function App({ status }: { status: AppStatus }) {
               <span className="activity-title">{a.title}</span>
             </button>
           ))}
+          {shownLists.length > 0 && (
+            <button type="button" className="activity activity-words" onClick={openWords}>
+              <span className="activity-face" aria-hidden="true">
+                cat
+              </span>
+              <span className="activity-title">Words</span>
+            </button>
+          )}
         </nav>
       )}
       <div className="grown-ups">
