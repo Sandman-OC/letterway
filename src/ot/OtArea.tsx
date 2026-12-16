@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import type { Settings } from '../settings.ts';
+import { GUEST } from '../reports/attempt.ts';
+import { ReportPage } from '../reports/ReportPage.tsx';
+import { clearAttempts } from '../storage/attempts.ts';
 import { clearChildPictures } from '../storage/pictures.ts';
 import { SettingsPanel } from '../ui/SettingsPanel.tsx';
 import { BackupPage } from './Backup.tsx';
@@ -16,6 +19,8 @@ type Page =
   | { name: 'pictures'; owner: PictureOwner; back: Page }
   | { name: 'backup' }
   | { name: 'worksheets'; child: string | null; back: Page }
+  /** `owner` is a child's id, or GUEST for tracing with no child chosen. */
+  | { name: 'report'; owner: string; back: Page }
   | { name: 'change-pin' };
 
 interface Props {
@@ -55,6 +60,11 @@ export function OtArea({ profiles, active, guestSettings, onGuestSettings, onPro
     return <WorksheetPage profiles={profiles} initialChild={page.child} onBack={() => setPage(page.back)} />;
   }
 
+  if (page.name === 'report') {
+    const child = profiles.find((p) => p.id === page.owner);
+    return <ReportPage owner={page.owner} name={child?.name ?? null} variant={child?.settings ?? guestSettings} onBack={() => setPage(page.back)} />;
+  }
+
   if (page.name === 'backup') {
     return <BackupPage profiles={profiles} onRestored={onProfiles} onBack={() => setPage({ name: 'children' })} />;
   }
@@ -73,10 +83,12 @@ export function OtArea({ profiles, active, guestSettings, onGuestSettings, onPro
         }}
         onPictures={() => setPage({ name: 'pictures', owner: { child: profile.id }, back: page })}
         onWorksheets={() => setPage({ name: 'worksheets', child: profile.id, back: page })}
+        onReport={() => setPage({ name: 'report', owner: profile.id, back: page })}
         onDelete={() => {
           if (active === profile.id) onActive(null);
           onProfiles(profiles.filter((p) => p.id !== profile.id));
           void clearChildPictures(profile.id);
+          void clearAttempts(profile.id);
           setPage({ name: 'children' });
         }}
         onBack={() => setPage({ name: 'children' })}
@@ -142,6 +154,9 @@ export function OtArea({ profiles, active, guestSettings, onGuestSettings, onPro
         <section className="ot-panel">
           <h2>Tracing with no child chosen</h2>
           <SettingsPanel settings={guestSettings} onChange={onGuestSettings} showLock />
+          <button type="button" onClick={() => setPage({ name: 'report', owner: GUEST, back: { name: 'children' } })}>
+            Report for tracing with no child chosen
+          </button>
         </section>
         <section className="ot-panel">
           <h2>Pictures, worksheets and files</h2>

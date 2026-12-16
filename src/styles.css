@@ -1088,3 +1088,250 @@ button.link {
 .home .grown-ups + .status {
   margin-top: 0;
 }
+
+/* Reports: progress grid, saved tracings, replay and the printed summary */
+
+.report-screen {
+  height: 100%;
+}
+
+.progress-group h3 {
+  margin: 4px 0 8px;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.progress-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+}
+
+.progress-cell {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding: 4px;
+  min-height: 84px;
+  border-radius: 12px;
+}
+
+.progress-cell .letter-glyph {
+  width: 100%;
+  height: 50px;
+}
+
+.progress-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-height: 1.1em;
+}
+
+.progress-none {
+  opacity: 0.55;
+}
+
+.progress-tried {
+  border-color: #e8a33d;
+  background: #fdf3e2;
+}
+
+.progress-finished {
+  border-color: var(--accent);
+  background: #eaf6ed;
+}
+
+.progress-open {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.attempt-figure {
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  background: #fffdf7;
+  border-radius: 10px;
+}
+
+.attempt-band {
+  fill: none;
+  stroke: #e9eef7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.attempt-model {
+  fill: none;
+  stroke: #9aa7bd;
+  stroke-width: 0.02;
+  stroke-dasharray: 0.05 0.05;
+}
+
+.attempt-line {
+  fill: none;
+  stroke-width: 0.06;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.attempt-line-missed {
+  stroke-dasharray: 0.1 0.08;
+}
+
+.attempt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.attempt {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 12px;
+  align-items: start;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 10px;
+}
+
+.attempt p {
+  margin: 4px 0;
+}
+
+.attempt-open {
+  border-color: var(--ink);
+}
+
+.replay {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.replay-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.line-key {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.line-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 1.6em;
+  height: 0.45em;
+  border-radius: 999px;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.report-sheet {
+  display: none;
+}
+
+@media print {
+  .report-screen {
+    height: auto;
+  }
+
+  .report-sheet {
+    display: block;
+    color: #000;
+    font-size: 9pt;
+  }
+
+  .report-sheet h1 {
+    font-size: 16pt;
+    margin: 0 0 4pt;
+  }
+
+  .report-sheet h2 {
+    font-size: 12pt;
+    margin: 10pt 0 2pt;
+  }
+
+  .report-sheet p {
+    margin: 0 0 6pt;
+  }
+
+  .report-table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  .report-table th,
+  .report-table td {
+    border-bottom: 0.5pt solid #bbb;
+    padding: 2pt 4pt;
+    text-align: left;
+  }
+
+  .report-pairs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8pt 12pt;
+  }
+
+  .report-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 0 6pt;
+    break-inside: avoid;
+    border-top: 0.5pt solid #bbb;
+    padding-top: 4pt;
+  }
+
+  .report-pair h3 {
+    grid-column: 1 / -1;
+    margin: 0 0 2pt;
+    font-size: 11pt;
+  }
+
+  .report-pair figure {
+    margin: 0;
+  }
+
+  .report-pair .attempt-figure {
+    max-height: 38mm;
+  }
+
+  .report-pair figcaption {
+    font-size: 8pt;
+  }
+
+  .report-pair .line-key {
+    font-size: 7pt;
+    gap: 1pt;
+  }
+
+  .attempt-line,
+  .attempt-band,
+  .rule {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+.report-summary {
+  margin: 0;
+}

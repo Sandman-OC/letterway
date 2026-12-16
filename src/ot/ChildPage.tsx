@@ -11,6 +11,7 @@ interface Props {
   onTraceAs: () => void;
   onPictures: () => void;
   onWorksheets: () => void;
+  onReport: () => void;
   onDelete: () => void;
   onBack: () => void;
 }
@@ -68,7 +69,7 @@ function TaskEditor({ profile, onChange }: { profile: Profile; onChange: (p: Pro
   );
 }
 
-export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, onWorksheets, onDelete, onBack }: Props) {
+export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, onWorksheets, onReport, onDelete, onBack }: Props) {
   const [name, setName] = useState(profile.name);
   const [deleting, setDeleting] = useState(false);
   const saver = useSendBackup();
@@ -84,6 +85,13 @@ export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, o
         </button>
       </header>
       <div className="ot-body">
+        <section className="ot-panel">
+          <h2>Report</h2>
+          <p className="hint">Every tracing {profile.name} makes on this device, replayed stroke by stroke, with a summary to print.</p>
+          <button type="button" onClick={onReport}>
+            {profile.name}'s report
+          </button>
+        </section>
         <section className="ot-panel">
           <form
             className="row"
@@ -120,12 +128,12 @@ export function ChildPage({ profile, tracing, onChange, onTraceAs, onPictures, o
             </button>
           </div>
           {saver.view}
-          <p className="hint">The child's file carries their task, settings and pictures to another device, such as their family's iPad.</p>
+          <p className="hint">The child's file carries their task, settings, pictures and saved tracings to another device, such as their family's iPad.</p>
         </section>
         <section className="ot-panel">
           {deleting ? (
             <div className="confirm" role="group" aria-label={`Delete ${profile.name}`}>
-              <p>Delete {profile.name}, their task and their own pictures from this device? Save their file first to keep them.</p>
+              <p>Delete {profile.name}, their task, their own pictures and their saved tracings from this device? Save their file first to keep them.</p>
               <div className="row">
                 <button type="button" className="danger" onClick={onDelete}>
                   Delete {profile.name}
