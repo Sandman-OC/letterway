@@ -140,6 +140,22 @@ Art, voice and sound (piece 8):
   effects** and **Sound when going off the path** switch them off. Sounds start after the first
   touch, as iPadOS asks.
 
+Reward games (piece 7):
+
+- After a finished tracing (in 5 stars mode, after the fifth star), a short game plays with the
+  child's pictures: the traced letter's picture (or each letter's of a word) first, then pictures they see for other letters.
+  Four original games take turns:
+  - **Bubbles**: pictures rise in bubbles; a tap pops one.
+  - **Tumble**: pictures drop into a pile; tilting the iPad tips them about, and a finger pushes
+    and throws them on any device. On the iPad, **Tilt to play** asks for motion permission.
+  - **Parade**: the pictures march in a line behind the traced letter's picture, led by a finger.
+  - **Home again**: the pictures make the traced letter or word; a finger scatters them and they spring
+    back.
+- **Reward games** in the OT area, per child and for tracing with no child chosen: play a game or
+  no games, and a game time of 15 seconds, 30 seconds (the default), 1 minute, 2 minutes or no
+  limit. A bar shows the time left; **All done** ends a game early, and with no limit it is the
+  only way out. The choice goes with the child in their file.
+
 ## Commands
 
 Node 24 or later.
