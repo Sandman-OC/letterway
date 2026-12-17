@@ -1,6 +1,7 @@
-import { distance, indexAt, pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
+import { indexAt, pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
 import type { Metrics } from '../engine/metrics.ts';
-import { finishedStampArcs, stampArcs, Tracer, type TraceEvent } from '../engine/tracer.ts';
+import { finishedTrailStamps, trailSpacing, trailStamps } from '../engine/trail.ts';
+import { Tracer, type TraceEvent } from '../engine/tracer.ts';
 import type { Traceable } from '../letters/victorian.ts';
 import type { Guide } from '../play/stars.ts';
 import { AttemptRecorder } from '../reports/attempt.ts';
@@ -505,7 +506,7 @@ export class TraceView {
       return;
     }
     const size = this.stampSize();
-    const spacing = (size * 0.85) / this.scale;
+    const spacing = trailSpacing(size, this.scale);
     const stickers = this.opts.settings.trail === 'stickers' ? this.opts.stickers : undefined;
     // `stroke` and `n` pick the sticker, so a redrawn trail gets the same stickers in the same places.
     const stamp = (p: Point, stroke: number, n: number) => {
@@ -525,23 +526,18 @@ export class TraceView {
     if (full) {
       for (let i = 0; i < t.strokeIndex && i < t.strokes.length; i++) {
         const s = t.strokes[i]!;
-        if (this.onModel) finishedStampArcs(s.length, spacing).forEach((a, n) => stamp(pointAt(s, a), i, n));
-        else stampsAlong(this.fingerLine(i), spacing).forEach((p, n) => stamp(p, i, n));
+        const at = this.onModel ? finishedTrailStamps(s.points, spacing) : trailStamps(this.fingerLine(i), spacing);
+        at.forEach((p, n) => stamp(p, i, n));
       }
     }
     const s = t.stroke;
     if (!s || (t.progress === 0 && t.phase !== 'drawing')) return;
     const i = t.strokeIndex;
     // A stroke only grows between full redraws, so only new stamps are drawn.
-    if (this.onModel) {
-      const arcs = stampArcs(t.progress, spacing);
-      for (let k = this.stamped; k < arcs.length; k++) stamp(pointAt(s, arcs[k]!), i, k);
-      this.stamped = arcs.length;
-    } else {
-      const at = stampsAlong(this.fingerLine(i), spacing);
-      for (let k = this.stamped; k < at.length; k++) stamp(at[k]!, i, k);
-      this.stamped = at.length;
-    }
+    const line = this.onModel ? s.points.slice(0, indexAt(s, t.progress) + 1) : this.fingerLine(i);
+    const at = trailStamps(line, spacing);
+    for (let k = this.stamped; k < at.length; k++) stamp(at[k]!, i, k);
+    this.stamped = at.length;
   }
 
   private fingerLine(stroke: number): Point[] {
@@ -672,25 +668,4 @@ export class TraceView {
 /** An event's time as wall-clock ms; coalesced samples carry their own. */
 function wallClock(e: Event): number {
   return performance.timeOrigin + e.timeStamp;
-}
-
-/** Points every `spacing` along a polyline, from its first point. */
-export function stampsAlong(points: Point[], spacing: number): Point[] {
-  const first = points[0];
-  if (!first) return [];
-  const out: Point[] = [first];
-  let carried = 0;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    const len = distance(a, b);
-    let at = spacing - carried;
-    while (at <= len) {
-      const k = at / len;
-      out.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
-      at += spacing;
-    }
-    carried = (carried + len) % spacing;
-  }
-  return out;
 }

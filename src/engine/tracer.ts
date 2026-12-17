@@ -214,24 +214,3 @@ export class Tracer {
     return { type: 'off-path', stroke: this.strokeIndex, rule, progress: this.progress };
   }
 }
-
-/**
- * Arc lengths along a stroke where the child's picture is stamped: evenly
- * spaced from the start up to the progress reached.
- */
-export function stampArcs(progress: number, spacing: number): number[] {
-  const arcs: number[] = [];
-  for (let s = 0; s <= progress + 1e-9; s += spacing) arcs.push(s);
-  return arcs;
-}
-
-/**
- * Stamps for a finished stroke: the even spacing, plus one on the end dot
- * when the last regular stamp falls well short of it, so the trail reaches
- * the end of every stroke.
- */
-export function finishedStampArcs(length: number, spacing: number): number[] {
-  const arcs = stampArcs(length, spacing);
-  if (length - arcs[arcs.length - 1]! > spacing / 2) arcs.push(length);
-  return arcs;
-}
