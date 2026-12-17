@@ -602,7 +602,9 @@ export class TraceView {
         ctx.font = `600 ${Math.round(r * 1.6)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(t.strokeIndex + 1), q.x - n.x * side * 1.6, q.y - n.y * side * 1.6);
+        // Clear of the road's edge, whatever the path width.
+        const out = Math.max(side * 1.6, t.halfWidth * this.scale + r * 1.3);
+        ctx.fillText(String(t.strokeIndex + 1), q.x - n.x * out, q.y - n.y * out);
       }
     }
   }
