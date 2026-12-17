@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 192 unit tests and 56 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 195 unit tests and 58 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -213,9 +213,14 @@ Writing games:
 - Each tracing uses the child's own tracing settings (in 5 stars mode each repeat is the next
   star step), is saved for the OT's report and ticks the child's task like any tracing. Scenes are
   drawn in code, and their sounds are made with Web Audio and follow **Sound effects**.
-- A round ends with Well done (**Play again**, **Next letter**, **Choose another**) and plays no
+- A round ends with Well done (**Play again**, **Next letter**, **Choose another**, **See my garden**) and plays no
   reward game. Under **Reward games** in the OT area, per child: **Writing games** on or off, and
   **Letters a round**: 3, 5 (the default), 10 or no end. Both go with the child in their file.
+- **Letter Garden**, from the Games list or **See my garden**: one plant for each letter, numeral
+  or shape the child has traced, grown from the counts already saved: a sprout at 1 tracing, a
+  flower at 3 and a big flower at 10, its petals a colour for each letter (shared by its capital).
+  The plant of the newest tracing grows in, and tapping a plant says its letter. With no child
+  chosen it shows the progress of tracing with no child chosen.
 
 Release (piece 10):
 

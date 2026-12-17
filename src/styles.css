@@ -1638,3 +1638,144 @@ button.link {
 .show-screen .done {
   width: max-content;
 }
+
+/* Letter Garden */
+
+.activity-garden {
+  background: #3f9c55;
+}
+
+.garden-hint {
+  margin: -8px 0 0;
+  color: var(--muted);
+}
+
+.garden-bed {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px 6px;
+  padding: 18px 16px 22px;
+  border-radius: 24px;
+  background: linear-gradient(#e4f4ff 0%, #e4f4ff 55%, #cfe9b8 55%, #b7db98 100%);
+  border: 2px solid #b5d69c;
+}
+
+.garden-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 1.3rem;
+  margin: 48px 0;
+}
+
+.plant {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 0;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+}
+
+.plant-art {
+  width: 100%;
+  max-width: 120px;
+  height: auto;
+  overflow: visible;
+}
+
+.plant-soil {
+  fill: #8a5a3b;
+}
+
+.plant-stem {
+  fill: none;
+  stroke: #3f8f3a;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.plant-leaf {
+  fill: #5bb04e;
+  stroke: #3f8f3a;
+  stroke-width: 1.5;
+}
+
+.plant-petal {
+  stroke: rgb(0 0 0 / 15%);
+  stroke-width: 1.5;
+}
+
+.plant-centre {
+  fill: #ffd23f;
+  stroke: #d9a514;
+  stroke-width: 1.5;
+}
+
+.plant-sign {
+  display: flex;
+  justify-content: center;
+  width: 64px;
+  height: 40px;
+  padding: 2px 6px;
+  background: #fff8e6;
+  border: 2px solid #b98a5e;
+  border-radius: 8px;
+}
+
+.plant-sign .letter-glyph {
+  height: 100%;
+}
+
+/* The newest growth: the stem rises out of the soil, then the flower opens. */
+.plant-new .plant-grow {
+  transform-box: view-box;
+  transform-origin: 60px 160px;
+  animation: plant-rise 900ms ease-out both;
+}
+
+.plant-new .plant-bloom {
+  animation: plant-open 700ms 700ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.plant-wiggle {
+  transform-origin: 50% 95%;
+  animation: plant-wiggle 500ms ease-in-out;
+}
+
+@keyframes plant-rise {
+  from {
+    transform: scaleY(0.05);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes plant-open {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes plant-wiggle {
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plant-new .plant-grow,
+  .plant-new .plant-bloom,
+  .plant-wiggle {
+    animation: none;
+  }
+}

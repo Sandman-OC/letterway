@@ -28,6 +28,8 @@ interface Props {
   /** Records a finished tracing, as any tracing is, and says what it earned. */
   onFinished: (char: string) => Finish;
   onSettings: (s: Settings) => void;
+  /** Opens Letter Garden from Well done. */
+  onGarden: () => void;
 }
 
 /** How long a finished tracing stays on screen before a fresh one, while its scene plays. */
@@ -38,7 +40,7 @@ const RESET_MS = 900;
  * tracing makes the scene above act out a word starting with that letter,
  * once. The round's last tracing plays the finale, then Well done.
  */
-export function LetterShowScreen({ char, settings, child, stars, onBack, onNext, onFinished, onSettings }: Props) {
+export function LetterShowScreen({ char, settings, child, stars, onBack, onNext, onFinished, onSettings, onGarden }: Props) {
   const letter = findCharacter(char, settings)!;
   const word = showWord(char);
   const fiveStars = settings.mode === 'five-stars';
@@ -215,6 +217,9 @@ export function LetterShowScreen({ char, settings, child, stars, onBack, onNext,
           )}
           <button type="button" onClick={onBack}>
             Choose another
+          </button>
+          <button type="button" onClick={onGarden}>
+            See my garden
           </button>
         </div>
       )}

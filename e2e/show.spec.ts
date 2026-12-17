@@ -2,30 +2,13 @@
 // games asked for: "write a letter repeatedly and there will be an animation
 // and action above associated with a word starting with that letter".
 import { expect, test, type Page } from '@playwright/test';
-import { addChild, drag, evidence, openOtArea, recordSpeech, spoken, strokePath, traceStroke } from './helpers.ts';
+import { addChild, evidence, openLetterShow, openOtArea, recordSpeech, spoken, traceOnce } from './helpers.ts';
 
 // A device as it comes, with the reward games on as they ship: a round must not play one.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-/** Traces the letter on screen once, each stroke in two moves, as a child lifts and carries on. */
-async function traceOnce(page: Page): Promise<void> {
-  await strokePath(page, 0);
-  const strokes = await page.evaluate(() => [0, 1, 2, 3].filter((i) => window.__traceView!.clientPath(i).length > 0).length);
-  for (let i = 0; i < strokes; i++) {
-    await traceStroke(page, i, 0.55);
-    const path = await strokePath(page, i);
-    await drag(page, path.slice(Math.round(path.length * 0.55) - 1));
-  }
-}
-
 function gameGroup(page: Page, legend: string) {
   return page.getByRole('region', { name: 'Reward games' }).getByRole('group', { name: legend, exact: true });
-}
-
-async function openLetterShow(page: Page, letter: string): Promise<void> {
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
-  await page.getByRole('button', { name: 'Letter Show' }).click();
-  await page.getByRole('button', { name: `Play ${letter}`, exact: true }).click();
 }
 
 test('tracing a five times plays five apple scenes, the finale and Well done, and saves five tracings', async ({ page }) => {

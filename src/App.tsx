@@ -20,6 +20,8 @@ import { listsFor, type WordList } from './words/model.ts';
 import { Mascot } from './art/Mascot.tsx';
 import { LetterShowScreen } from './show/LetterShowScreen.tsx';
 import { isShowLetter } from './show/words.ts';
+import { GardenScreen } from './garden/GardenScreen.tsx';
+import { GUEST } from './reports/attempt.ts';
 
 type ActivityId = 'shapes' | 'lower' | 'capital' | 'numeral';
 
@@ -50,6 +52,8 @@ type Screen =
   | { name: 'games' }
   | { name: 'show-picker' }
   | { name: 'show'; char: string; list: string[] }
+  /** Letter Garden; `back` is where Back goes: the Games list or the Letter Show round it was opened from. */
+  | { name: 'garden'; back: Screen }
   | { name: 'speed' }
   | { name: 'ot' }
   | { name: 'check' }
@@ -68,6 +72,8 @@ export function App({ status }: { status: AppStatus }) {
   const [wordLists, setWordLists] = useState<WordList[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(loadActiveChild);
   const [sheet, setSheet] = useState(false);
+  // The newest finished tracing since the app opened, for the garden to bloom in; kept in memory only.
+  const [newest, setNewest] = useState<{ owner: string; char: string } | null>(null);
 
   useEffect(() => saveSettings(guestSettings), [guestSettings]);
   useEffect(() => saveGuestProgress(guestProgress), [guestProgress]);
@@ -126,6 +132,7 @@ export function App({ status }: { status: AppStatus }) {
   // A finished tracing, in tracing or in a game: counted in progress, and in the child's task.
   const recordFinished = (c: string): Finish => {
     const finish = recordTracing(progress, c, settings.mode);
+    setNewest({ owner: child?.id ?? GUEST, char: c });
     if (child) {
       const task = child.task && finish.complete ? recordFinish(child.task, c) : child.task;
       changeChild({ ...child, task, progress: finish.progress });
@@ -167,6 +174,20 @@ export function App({ status }: { status: AppStatus }) {
         onNext={next ? () => setScreen({ ...screen, char: next }) : null}
         onSettings={changeSettings}
         onFinished={recordFinished}
+        onGarden={() => setScreen({ name: 'garden', back: screen })}
+      />
+    );
+  }
+  if (screen.name === 'garden' && settings.writingGames) {
+    const owner = child?.id ?? GUEST;
+    return (
+      <GardenScreen
+        name={child?.name ?? null}
+        owner={owner}
+        progress={progress}
+        settings={settings}
+        newest={newest?.owner === owner ? newest.char : null}
+        onBack={() => setScreen(screen.back)}
       />
     );
   }
@@ -280,6 +301,12 @@ export function App({ status }: { status: AppStatus }) {
               Aa
             </span>
             <span className="activity-title">Letter Show</span>
+          </button>
+          <button type="button" className="activity activity-garden" onClick={() => setScreen({ name: 'garden', back: screen })}>
+            <span className="activity-face" aria-hidden="true">
+              ✿
+            </span>
+            <span className="activity-title">Letter Garden</span>
           </button>
         </nav>
         {settingsSheet}
