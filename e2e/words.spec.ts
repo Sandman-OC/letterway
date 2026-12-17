@@ -42,7 +42,7 @@ test('the OT types one word list and imports another; a child given one traces i
   await page.getByRole('button', { name: 'Start tracing as Ivy' }).click();
 
   const activities = page.getByRole('navigation', { name: 'Activities' }).getByRole('button');
-  await expect(activities).toHaveText(['○△Shapes', 'abcLower case', 'ABCCapitals', '123Numerals', 'catWords']);
+  await expect(activities).toHaveText(['○△Shapes', 'abcLower case', 'ABCCapitals', '123Numerals', 'catWords', '★Games']);
   await evidence(page, 'words-home');
   await activities.filter({ hasText: 'Words' }).click();
   // Ivy has one list, so Words opens it straight away; Sight words is not hers.

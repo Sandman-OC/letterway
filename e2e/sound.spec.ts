@@ -122,3 +122,38 @@ test('going off the path plays its own sound, which has its own switch', async (
   await offPath();
   await expect.poll(() => effects(page)).toEqual(['start', 'off-path', 'start']);
 });
+
+// Letter Show, from the plan for new letter-writing games: opening a letter
+// says "a is for apple", the OT's recording of the letter first if there is
+// one, and each scene has its own sounds, which Sound effects switches off.
+test("Letter Show says the OT's recording of a, then 'is for apple'; its scene sounds follow Sound effects", async ({ page }) => {
+  await recordSpeech(page);
+  await recordSounds(page);
+  await page.goto('/');
+  await openOtArea(page);
+  await page.getByRole('button', { name: 'Voice recordings' }).click();
+  await recordClip(page, 'a', 'Name');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: 'Letter Show' }).click();
+  await page.getByRole('button', { name: 'Play a', exact: true }).click();
+  await expect.poll(() => recordings(page)).toEqual(['recording:name:a']);
+  // The device's voice carries on once the recording of about a second has played.
+  await expect.poll(() => spoken(page)).toEqual(['is for apple']);
+
+  await traceA(page);
+  await expect(page.getByRole('img', { name: '1 of 5' })).toBeVisible();
+  // The child throws the apple and the horse crunches it.
+  await expect.poll(() => effects(page)).toEqual(['start', 'stroke', 'finish', 'scene-whoosh', 'scene-crunch']);
+
+  await chooseSetting(page, 'Sound effects', 'Off');
+  await expect(page.getByTestId('show-scene')).toHaveAttribute('data-acted', '1');
+  await expect(page.getByTestId('trace-host')).toHaveAttribute('data-round', '1');
+  await traceA(page);
+  await expect(page.getByRole('img', { name: '2 of 5' })).toBeVisible();
+  await expect(page.getByTestId('show-scene')).toHaveAttribute('data-acted', '2');
+  await page.waitForTimeout(1500);
+  expect(await effects(page)).toEqual(['start', 'stroke', 'finish', 'scene-whoosh', 'scene-crunch']);
+});

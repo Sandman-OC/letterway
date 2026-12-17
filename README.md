@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 184 unit tests and 51 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 190 unit tests and 54 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -194,6 +194,28 @@ Reward games (piece 7):
   no games, and a game time of 15 seconds, 30 seconds (the default), 1 minute, 2 minutes or no
   limit. A bar shows the time left; **All done** ends a game early, and with no limit it is the
   only way out. The choice goes with the child in their file.
+
+Writing games:
+
+- A **Games** tile on the home screen, and on a child's task home, opens the writing games.
+- **Letter Show**: the child picks a letter (lower case or capital, or the letters of their task)
+  and traces it again and again. Each finished tracing makes the scene above act out a word
+  starting with that letter, once, and a fresh tracing starts after a moment; the scenes queue
+  and never hold up the tracing. Opening a letter says "a is for apple" (the OT's recording of
+  the letter, if there is one, then the device's voice).
+  - **a** and **A**: a child throws an apple and the horse eats it in one bite, its belly a little
+    rounder each time. The round's last letter makes it rear and neigh, with hearts.
+  - **x** and **X**: the doctor presses a button and the x-ray screen shows the dancer's skeleton;
+    with the screen off they look quite ordinary behind the glass. The last letter plays a long
+    dance with sparkles and "Wow!".
+  - Every other letter has its word (b is for ball, c is for cake and so on) and, until its own
+    scene is drawn, a stand-in: the owl catches the child's picture for that letter.
+- Each tracing uses the child's own tracing settings (in 5 stars mode each repeat is the next
+  star step), is saved for the OT's report and ticks the child's task like any tracing. Scenes are
+  drawn in code, and their sounds are made with Web Audio and follow **Sound effects**.
+- A round ends with Well done (**Play again**, **Next letter**, **Choose another**) and plays no
+  reward game. Under **Reward games** in the OT area, per child: **Writing games** on or off, and
+  **Letters a round**: 3, 5 (the default), 10 or no end. Both go with the child in their file.
 
 Release (piece 10):
 

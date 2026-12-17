@@ -18,6 +18,8 @@ import { wordId } from './letters/words.ts';
 import { loadWordLists, saveWordLists } from './storage/words.ts';
 import { listsFor, type WordList } from './words/model.ts';
 import { Mascot } from './art/Mascot.tsx';
+import { LetterShowScreen } from './show/LetterShowScreen.tsx';
+import { isShowLetter } from './show/words.ts';
 
 type ActivityId = 'shapes' | 'lower' | 'capital' | 'numeral';
 
@@ -44,6 +46,10 @@ type Screen =
   | { name: 'words'; list: string }
   /** `list` is the row the character was picked from, for Next; `back` is where Back goes. */
   | { name: 'trace'; char: string; list: string[]; back: Screen }
+  /** The writing games. */
+  | { name: 'games' }
+  | { name: 'show-picker' }
+  | { name: 'show'; char: string; list: string[] }
   | { name: 'speed' }
   | { name: 'ot' }
   | { name: 'check' }
@@ -117,10 +123,22 @@ export function App({ status }: { status: AppStatus }) {
       />
     );
   }
+  // A finished tracing, in tracing or in a game: counted in progress, and in the child's task.
+  const recordFinished = (c: string): Finish => {
+    const finish = recordTracing(progress, c, settings.mode);
+    if (child) {
+      const task = child.task && finish.complete ? recordFinish(child.task, c) : child.task;
+      changeChild({ ...child, task, progress: finish.progress });
+    } else {
+      setGuestProgress(finish.progress);
+    }
+    return finish;
+  };
+  const nextIn = (list: string[], char: string) => (list.length > 1 ? list[(list.indexOf(char) + 1) % list.length]! : null);
+
   if (screen.name === 'trace') {
     const { char, list, back } = screen;
-    const at = list.indexOf(char);
-    const next = list.length > 1 ? list[(at + 1) % list.length]! : null;
+    const next = nextIn(list, char);
     return (
       <TraceScreen
         key={char}
@@ -131,16 +149,24 @@ export function App({ status }: { status: AppStatus }) {
         onBack={() => setScreen(back)}
         onNext={next ? () => setScreen({ ...screen, char: next }) : null}
         onSettings={changeSettings}
-        onFinished={(c): Finish => {
-          const finish = recordTracing(progress, c, settings.mode);
-          if (child) {
-            const task = child.task && finish.complete ? recordFinish(child.task, c) : child.task;
-            changeChild({ ...child, task, progress: finish.progress });
-          } else {
-            setGuestProgress(finish.progress);
-          }
-          return finish;
-        }}
+        onFinished={recordFinished}
+      />
+    );
+  }
+  if (screen.name === 'show') {
+    const { char, list } = screen;
+    const next = nextIn(list, char);
+    return (
+      <LetterShowScreen
+        key={char}
+        char={char}
+        settings={settings}
+        child={child?.id ?? null}
+        stars={starsFor(progress, char)}
+        onBack={() => setScreen({ name: 'show-picker' })}
+        onNext={next ? () => setScreen({ ...screen, char: next }) : null}
+        onSettings={changeSettings}
+        onFinished={recordFinished}
       />
     );
   }
@@ -160,7 +186,7 @@ export function App({ status }: { status: AppStatus }) {
     </button>
   );
   const settingsSheet = sheet && <SettingsSheet settings={settings} onChange={changeSettings} onClose={() => setSheet(false)} />;
-  const tiles = (chars: string[], task: Task | null) => (
+  const tiles = (chars: string[], task: Task | null, open: (c: string) => Screen = (c) => ({ name: 'trace', char: c, list: chars, back: screen }), verb = 'Trace') => (
     <div className="letter-tiles">
       {chars.map((c) => {
         const def = findCharacter(c)!;
@@ -174,7 +200,8 @@ export function App({ status }: { status: AppStatus }) {
             task={task}
             stars={settings.mode === 'five-stars' ? starsFor(progress, c).best : null}
             traced={starsFor(progress, c).traced}
-            onOpen={() => setScreen({ name: 'trace', char: c, list: chars, back: screen })}
+            verb={verb}
+            onOpen={() => setScreen(open(c))}
           />
         );
       })}
@@ -223,6 +250,75 @@ export function App({ status }: { status: AppStatus }) {
     );
   }
 
+  const task = child?.task ?? null;
+  // A file from a newer build may set letters this build does not have yet.
+  const taskLetters = task ? task.letters.filter((c) => findCharacter(c)) : [];
+  const games = settings.writingGames;
+  const gamesTile = (className: string) =>
+    games && (
+      <button type="button" className={`activity activity-games ${className}`} onClick={() => setScreen({ name: 'games' })}>
+        <span className="activity-face" aria-hidden="true">
+          ★
+        </span>
+        <span className="activity-title">Games</span>
+      </button>
+    );
+
+  if (games && screen.name === 'games') {
+    return (
+      <main className="home">
+        <header className="home-head">
+          <button type="button" onClick={home}>
+            Back
+          </button>
+          <h1>Games</h1>
+          {gear}
+        </header>
+        <nav className="word-list-buttons" aria-label="Games">
+          <button type="button" className="activity activity-show" onClick={() => setScreen({ name: 'show-picker' })}>
+            <span className="activity-face" aria-hidden="true">
+              Aa
+            </span>
+            <span className="activity-title">Letter Show</span>
+          </button>
+        </nav>
+        {settingsSheet}
+      </main>
+    );
+  }
+
+  if (games && screen.name === 'show-picker') {
+    // A child with a task plays its letters; numerals, shapes and words have no scene.
+    const own = taskLetters.filter(isShowLetter);
+    const lower = ACTIVITIES.find((a) => a.id === 'lower')!.chars;
+    const capital = ACTIVITIES.find((a) => a.id === 'capital')!.chars;
+    const show =
+      (list: string[]) =>
+      (c: string): Screen => ({ name: 'show', char: c, list });
+    return (
+      <main className="home">
+        <header className="home-head">
+          <button type="button" onClick={() => setScreen({ name: 'games' })}>
+            Back
+          </button>
+          <h1>Letter Show</h1>
+          {gear}
+        </header>
+        {own.length > 0 ? (
+          <section aria-label="Task letters">{tiles(own, null, show(own), 'Play')}</section>
+        ) : (
+          <>
+            <h2 className="picker-heading">Lower case</h2>
+            <section aria-label="Lower case">{tiles(lower, null, show(lower), 'Play')}</section>
+            <h2 className="picker-heading">Capitals</h2>
+            <section aria-label="Capitals">{tiles(capital, null, show(capital), 'Play')}</section>
+          </>
+        )}
+        {settingsSheet}
+      </main>
+    );
+  }
+
   if (screen.name === 'picker') {
     const activity = ACTIVITIES.find((a) => a.id === screen.activity)!;
     return (
@@ -240,9 +336,6 @@ export function App({ status }: { status: AppStatus }) {
     );
   }
 
-  const task = child?.task ?? null;
-  // A file from a newer build may set letters this build does not have yet.
-  const taskLetters = task ? task.letters.filter((c) => findCharacter(c)) : [];
   return (
     <main className="home">
       <header className="home-head">
@@ -269,6 +362,7 @@ export function App({ status }: { status: AppStatus }) {
               <span className="activity-title">Words</span>
             </button>
           )}
+          {gamesTile('task-words')}
         </>
       ) : (
         <nav className="activities" aria-label="Activities">
@@ -288,6 +382,7 @@ export function App({ status }: { status: AppStatus }) {
               <span className="activity-title">Words</span>
             </button>
           )}
+          {gamesTile('')}
         </nav>
       )}
       <div className="grown-ups">
@@ -323,9 +418,11 @@ function LetterTile(props: {
   /** The best 5 stars run, shown in 5 stars mode; null in normal mode. */
   stars: number | null;
   traced: number;
+  /** What the tile does, said first in its name: Trace, or Play in a game's picker. */
+  verb?: string;
   onOpen: () => void;
 }) {
-  const { char, name, variant, child, task, stars, traced, onOpen } = props;
+  const { char, name, variant, child, task, stars, traced, verb = 'Trace', onOpen } = props;
   const url = usePictureUrl(child, char);
   const done = task ? (task.done[char] ?? 0) : 0;
   const finished = task ? letterDone(task, char) : false;
@@ -334,7 +431,7 @@ function LetterTile(props: {
       type="button"
       className={['letter-tile', finished && 'letter-tile-done', stars !== null && 'letter-tile-stars'].filter(Boolean).join(' ')}
       onClick={onOpen}
-      aria-label={task ? `Trace ${name}, ${done} of ${task.times} done` : `Trace ${name}`}
+      aria-label={task ? `${verb} ${name}, ${done} of ${task.times} done` : `${verb} ${name}`}
     >
       <LetterGlyph char={char} variant={variant} />
       {url && <img className="letter-picture" src={url} alt="" />}

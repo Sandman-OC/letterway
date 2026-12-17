@@ -1,7 +1,7 @@
 import { APP_NAME } from '../app.ts';
 import { readProgress } from '../play/stars.ts';
 import { attemptPrefix, GUEST, readAttempts, type Attempt } from '../reports/attempt.ts';
-import { DEFAULT_SETTINGS, GAME_TIMES, type GameTime, type Settings } from '../settings.ts';
+import { DEFAULT_SETTINGS, GAME_TIMES, ROUND_LENGTHS, type GameTime, type RoundLength, type Settings } from '../settings.ts';
 import { clipKey, readClipKey, type ClipRecord } from '../sound/clips.ts';
 import { listsFor, readRecordingKey, type WordList } from '../words/model.ts';
 import { readPictureKey, type PictureOwner, type Profile, type Task } from './model.ts';
@@ -172,6 +172,8 @@ function readSettings(raw: unknown): Settings {
     locked: flag(s.locked, DEFAULT_SETTINGS.locked),
     games: flag(s.games, DEFAULT_SETTINGS.games),
     gameTime: GAME_TIMES.includes(s.gameTime as GameTime) ? (s.gameTime as GameTime) : DEFAULT_SETTINGS.gameTime,
+    writingGames: flag(s.writingGames, DEFAULT_SETTINGS.writingGames),
+    roundLength: ROUND_LENGTHS.includes(s.roundLength as RoundLength) ? (s.roundLength as RoundLength) : DEFAULT_SETTINGS.roundLength,
   };
 }
 

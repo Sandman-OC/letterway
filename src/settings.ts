@@ -15,6 +15,9 @@ export type PlayMode = 'normal' | 'five-stars';
 /** How long a reward game lasts, in seconds; null plays until the child taps All done. */
 export type GameTime = 15 | 30 | 60 | 120 | null;
 export const GAME_TIMES: readonly GameTime[] = [15, 30, 60, 120, null];
+/** How many tracings make a writing-game round; null has no end, and the child leaves with Back. */
+export type RoundLength = 3 | 5 | 10 | null;
+export const ROUND_LENGTHS: readonly RoundLength[] = [3, 5, 10, null];
 
 export interface Settings {
   pathWidth: PathWidth;
@@ -48,6 +51,9 @@ export interface Settings {
   /** A reward game plays after each finished tracing. Set in the OT area only. */
   games: boolean;
   gameTime: GameTime;
+  /** The Games tile and its writing games (Letter Show) are on the home screen. Set in the OT area only. */
+  writingGames: boolean;
+  roundLength: RoundLength;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -72,6 +78,8 @@ export const DEFAULT_SETTINGS: Settings = {
   locked: false,
   games: true,
   gameTime: 30,
+  writingGames: true,
+  roundLength: 5,
 };
 
 const KEY = 'settings';

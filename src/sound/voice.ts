@@ -14,8 +14,13 @@ export function forgetClip(kind: ClipKind, char: string): void {
 
 /** Plays a kept recording; false where it cannot play, so the caller can fall back to the device's voice. */
 export async function playRecording(kind: ClipKind, char: string, stored: StoredClip): Promise<boolean> {
+  return (await startRecording(kind, char, stored)) !== null;
+}
+
+/** Plays a kept recording and gives how long it lasts, in seconds; null where it cannot play. */
+async function startRecording(kind: ClipKind, char: string, stored: StoredClip): Promise<number | null> {
   const c = audioContext();
-  if (!c || c.state !== 'running') return false;
+  if (!c || c.state !== 'running') return null;
   const key = clipKey(kind, char);
   let buffer = decoded.get(key);
   if (!buffer) {
@@ -23,14 +28,14 @@ export async function playRecording(kind: ClipKind, char: string, stored: Stored
       // decodeAudioData takes ownership of the bytes it is given, so it gets a copy.
       buffer = await c.decodeAudioData(stored.bytes.slice(0));
     } catch {
-      return false;
+      return null;
     }
     decoded.set(key, buffer);
   }
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
   playClip(buffer);
   announce({ kind: 'recording', key, seconds: Math.round(buffer.duration * 100) / 100 });
-  return true;
+  return buffer.duration;
 }
 
 let latest = 0;
@@ -38,9 +43,11 @@ let latest = 0;
 /**
  * Says a character as it opens or its name button is pressed: the OT's
  * recording when there is one for what Say asks, else the device's voice
- * saying its name (see chooseClip).
+ * saying its name (see chooseClip). `then` is said after it by the device's
+ * voice, as Letter Show says "a is for apple": the recording of a, then "is
+ * for apple".
  */
-export async function sayCharacter(c: Traceable, settings: Pick<Settings, 'spoken'>): Promise<void> {
+export async function sayCharacter(c: Traceable, settings: Pick<Settings, 'spoken'>, then?: string): Promise<void> {
   const call = ++latest;
   stopClip();
   const [name, sound] = await Promise.all(
@@ -52,6 +59,12 @@ export async function sayCharacter(c: Traceable, settings: Pick<Settings, 'spoke
   if (name) recorded.add('name');
   if (sound) recorded.add('sound');
   const pick = chooseClip(settings.spoken, recorded);
-  if (pick !== 'device' && (await playRecording(pick, c.char, pick === 'name' ? name! : sound!))) return;
-  if (call === latest) say(spokenName(c));
+  if (pick !== 'device') {
+    const seconds = await startRecording(pick, c.char, pick === 'name' ? name! : sound!);
+    if (seconds !== null) {
+      if (then) setTimeout(() => call === latest && say(then), seconds * 1000);
+      return;
+    }
+  }
+  if (call === latest) say(then ? `${spokenName(c)} ${then}` : spokenName(c));
 }

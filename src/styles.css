@@ -1588,3 +1588,53 @@ button.link {
     break-inside: avoid;
   }
 }
+
+/* Writing games: the Games tile, Letter Show's picker, scene and round dots */
+
+.activity-games {
+  background: #e0a21a;
+}
+
+.activity-show {
+  background: #46a9c4;
+}
+
+.picker-heading {
+  margin: 8px 0 0;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+
+.show-scene {
+  display: block;
+  flex: 0 0 45%;
+  width: 100%;
+  min-height: 0;
+  border-bottom: 2px solid var(--line);
+  background: #fffdf7;
+}
+
+.round-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.round-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: #fff;
+}
+
+.round-dot-on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.show-screen .done {
+  width: max-content;
+}

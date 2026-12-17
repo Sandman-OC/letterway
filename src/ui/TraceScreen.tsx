@@ -54,7 +54,7 @@ export function Stars({ earned, label }: { earned: number; label: string }) {
 }
 
 /** The attempt a tracing surface recorded, as the OT's reports keep it. */
-function toAttempt(rec: AttemptRecorder, finished: boolean, ctx: { owner: string; char: string; settings: Settings; rule: StepRule; star: number | null }): Attempt {
+export function toAttempt(rec: AttemptRecorder, finished: boolean, ctx: { owner: string; char: string; settings: Settings; rule: StepRule; star: number | null }): Attempt {
   return {
     id: newAttemptId(),
     owner: ctx.owner,
@@ -75,7 +75,7 @@ function toAttempt(rec: AttemptRecorder, finished: boolean, ctx: { owner: string
 }
 
 /** Saves after the event that finished the tracing has been handled, so drawing never waits on storage. */
-function keep(attempt: Attempt): void {
+export function keep(attempt: Attempt): void {
   setTimeout(() => void saveAttempt(attempt).catch(() => undefined), 0);
 }
 
@@ -242,7 +242,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
 }
 
 /** The sticker set's drawings once decoded, or null while they are drawn or when the trail is not stickers. */
-function useStickers(set: StickerSet | null): ImageBitmap[] | null {
+export function useStickers(set: StickerSet | null): ImageBitmap[] | null {
   const [found, setFound] = useState<{ set: StickerSet; bitmaps: ImageBitmap[] } | null>(null);
   useEffect(() => {
     if (!set) return;

@@ -26,11 +26,11 @@ async function traceA(page: Page): Promise<void> {
 
 const PAPER = [255, 253, 247];
 
-test('home has four activities; a letter opens by saying its name and showing the demo hand', async ({ page }) => {
+test('home has four activities and the Games tile; a letter opens by saying its name and showing the demo hand', async ({ page }) => {
   await recordSpeech(page);
   await page.goto('/');
   const activities = page.getByRole('navigation', { name: 'Activities' }).getByRole('button');
-  await expect(activities).toHaveText(['○△Shapes', 'abcLower case', 'ABCCapitals', '123Numerals']);
+  await expect(activities).toHaveText(['○△Shapes', 'abcLower case', 'ABCCapitals', '123Numerals', '★Games']);
   await evidence(page, 'home');
   await activities.filter({ hasText: 'Shapes' }).click();
   await evidence(page, 'picker-shapes');
