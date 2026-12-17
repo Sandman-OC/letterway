@@ -22,6 +22,7 @@ import { LetterShowScreen } from './show/LetterShowScreen.tsx';
 import { isShowLetter } from './show/words.ts';
 import { GardenScreen } from './garden/GardenScreen.tsx';
 import { GUEST } from './reports/attempt.ts';
+import { SoundDetectiveScreen } from './detective/SoundDetectiveScreen.tsx';
 
 type ActivityId = 'shapes' | 'lower' | 'capital' | 'numeral';
 
@@ -54,6 +55,7 @@ type Screen =
   | { name: 'show'; char: string; list: string[] }
   /** Letter Garden; `back` is where Back goes: the Games list or the Letter Show round it was opened from. */
   | { name: 'garden'; back: Screen }
+  | { name: 'detective' }
   | { name: 'speed' }
   | { name: 'ot' }
   | { name: 'check' }
@@ -191,6 +193,19 @@ export function App({ status }: { status: AppStatus }) {
       />
     );
   }
+  if (screen.name === 'detective') {
+    return (
+      <SoundDetectiveScreen
+        settings={settings}
+        child={child?.id ?? null}
+        taskLetters={child?.task?.letters ?? []}
+        starsOf={(c) => starsFor(progress, c)}
+        onBack={() => setScreen({ name: 'games' })}
+        onSettings={changeSettings}
+        onFinished={recordFinished}
+      />
+    );
+  }
   if (screen.name === 'check') {
     return <CheckScreen initial={settings} onBack={home} />;
   }
@@ -307,6 +322,12 @@ export function App({ status }: { status: AppStatus }) {
               ✿
             </span>
             <span className="activity-title">Letter Garden</span>
+          </button>
+          <button type="button" className="activity activity-detective" onClick={() => setScreen({ name: 'detective' })}>
+            <span className="activity-face" aria-hidden="true">
+              🔍
+            </span>
+            <span className="activity-title">Sound Detective</span>
           </button>
         </nav>
         {settingsSheet}

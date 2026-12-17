@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 199 unit tests and 66 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 203 unit tests and 68 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -224,10 +224,17 @@ Writing games:
     dance with sparkles and "Wow!".
   - Every other letter has its word (b is for ball, c is for cake and so on) and, until its own
     scene is drawn, a stand-in: the owl catches the child's picture for that letter.
+- **Sound Detective**: the app says a letter's sound (the OT's recording of the sound, else the
+  letter's name) and shows three cards: the letter and two that look like it, such as b, d and p,
+  or m, n and h. The child taps a card and traces that letter. The right letter plays one action
+  of its Letter Show scene and the next sound comes; after a wrong letter the sound plays again
+  and the right card shows its green start dot. **Hear it** plays the sound again. The sounds come
+  from the child's task letters when they have a task, else from a to z.
 - Each tracing uses the child's own tracing settings (in 5 stars mode each repeat is the next
   star step), is saved for the OT's report and ticks the child's task like any tracing. Scenes are
   drawn in code, and their sounds are made with Web Audio and follow **Sound effects**.
-- A round ends with Well done (**Play again**, **Next letter**, **Choose another**, **See my garden**) and plays no
+- A Letter Show round ends with Well done (**Play again**, **Next letter**, **Choose another**, **See my garden**), and
+  a Sound Detective round (letters found) with **Play again** and **Back to games**; neither plays a
   reward game. Under **Reward games** in the OT area, per child: **Writing games** on or off, and
   **Letters a round**: 3, 5 (the default), 10 or no end. Both go with the child in their file.
 - **Letter Garden**, from the Games list or **See my garden**: one plant for each letter, numeral

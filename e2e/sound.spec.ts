@@ -160,3 +160,30 @@ test("Letter Show says the OT's recording of a, then 'is for apple'; its scene s
   await page.waitForTimeout(1500);
   expect(await effects(page)).toEqual(['start', 'stroke', 'finish', 'scene-whoosh', 'scene-crunch']);
 });
+
+// Sound Detective, from the plan for new letter-writing games: "the app says a
+// letter's sound (the OT's sound recording; the letter's name where none is recorded)".
+test("Sound Detective plays the OT's recording of b's sound, whatever Say is set to", async ({ page }) => {
+  await recordSpeech(page);
+  await recordSounds(page);
+  await page.goto('/');
+  await openOtArea(page);
+  await page.getByLabel("Child's name").fill('Ivy');
+  await page.getByRole('button', { name: 'Add child' }).click();
+  await page.getByText('b', { exact: true }).click();
+  await page.getByRole('button', { name: 'Set task' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Voice recordings' }).click();
+  await recordClip(page, 'b', 'Name');
+  await recordClip(page, 'b', 'Sound');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: /^Ivy/ }).click();
+  await page.getByRole('button', { name: 'Start tracing as Ivy' }).click();
+
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: 'Sound Detective' }).click();
+  await expect.poll(() => recordings(page)).toEqual(['recording:sound:b']);
+  await page.getByRole('button', { name: 'Hear the sound again' }).click();
+  await expect.poll(() => recordings(page)).toEqual(['recording:sound:b', 'recording:sound:b']);
+  expect(await spoken(page)).toEqual([]);
+});

@@ -6,11 +6,10 @@ import { GUEST } from '../reports/attempt.ts';
 import type { Settings } from '../settings.ts';
 import { effectFor, playEffect } from '../sound/effects.ts';
 import { sayCharacter } from '../sound/voice.ts';
-import { resolvePicture } from '../storage/pictures.ts';
 import { SettingsSheet } from '../ui/SettingsSheet.tsx';
 import { keep, toAttempt, useStickers } from '../ui/TraceScreen.tsx';
 import { TraceView } from '../ui/traceView.ts';
-import { usePictureBitmaps } from '../ui/usePicture.ts';
+import { usePictureBitmaps, usePictureObjectUrl } from '../ui/usePicture.ts';
 import { countTracing, newRound, roundLabel, roundOver, type Round } from './round.ts';
 import { SceneView } from './sceneView.ts';
 import { sceneFor, showWord } from './words.ts';
@@ -226,27 +225,4 @@ export function LetterShowScreen({ char, settings, child, stars, onBack, onNext,
       {sheet && <SettingsSheet settings={settings} onChange={onSettings} onClose={() => setSheet(false)} />}
     </div>
   );
-}
-
-/** An object URL for the picture `child` sees for `char`: undefined while it loads, null when there is none. */
-function usePictureObjectUrl(child: string | null, char: string): string | null | undefined {
-  const [url, setUrl] = useState<{ key: string; url: string | null } | null>(null);
-  const key = `${child ?? ''} ${char}`;
-  useEffect(() => {
-    let live = true;
-    let made: string | null = null;
-    resolvePicture(child, char).then(
-      ({ blob }) => {
-        if (!live) return;
-        made = blob ? URL.createObjectURL(blob) : null;
-        setUrl({ key, url: made });
-      },
-      () => live && setUrl({ key, url: null }),
-    );
-    return () => {
-      live = false;
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [key]);
-  return url?.key === key ? url.url : undefined;
 }

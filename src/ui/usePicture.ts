@@ -61,3 +61,26 @@ export function usePictureBitmaps(child: string | null, chars: readonly string[]
   }, [child, key]);
   return state;
 }
+
+/** An object URL for the picture `child` sees for `char`: undefined while it loads, null when there is none. */
+export function usePictureObjectUrl(child: string | null, char: string): string | null | undefined {
+  const [url, setUrl] = useState<{ key: string; url: string | null } | null>(null);
+  const key = `${child ?? ''} ${char}`;
+  useEffect(() => {
+    let live = true;
+    let made: string | null = null;
+    resolvePicture(child, char).then(
+      ({ blob }) => {
+        if (!live) return;
+        made = blob ? URL.createObjectURL(blob) : null;
+        setUrl({ key, url: made });
+      },
+      () => live && setUrl({ key, url: null }),
+    );
+    return () => {
+      live = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [key]);
+  return url?.key === key ? url.url : undefined;
+}
