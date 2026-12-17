@@ -1664,7 +1664,8 @@ button.link {
   grid-column: 1 / -1;
   text-align: center;
   font-size: 1.3rem;
-  margin: 48px 0;
+  /* Keeps the words in the sky, clear of where the grass starts. */
+  margin: 32px 0 120px;
 }
 
 .plant {
