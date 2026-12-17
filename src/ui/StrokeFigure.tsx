@@ -1,14 +1,20 @@
 import { useEffect, useRef } from 'react';
-import type { SampledStroke } from '../engine/geometry.ts';
+import type { Point, SampledStroke } from '../engine/geometry.ts';
 import { strokeMarks } from '../letters/marks.ts';
+import { playPlan, pointsUpTo } from './strokePlay.ts';
 
 /**
  * A character as the guide's charts draw it: the strokes on writing lines,
  * a green start dot and a red end dot on each stroke, an arrow showing its
  * direction, and its number when there is more than one. Each time `play`
- * changes, the strokes are drawn again one after another, in order.
+ * changes, the strokes are drawn again one after another, in order, the way
+ * the exercise demo draws them: each frame sets a stroke's line to the samples
+ * from its start up to the pen point. An SVG dash animation is not used: Apple's
+ * WebKit (Core Graphics) restarts the dash every 256 segments, so a long stroke
+ * grows from several places at once (WebKit bug 258897).
  */
-export function StrokeFigure({ strokes, play, label }: { strokes: SampledStroke[]; play: number; label: string }) {
+export function StrokeFigure(props: { strokes: SampledStroke[]; joined?: boolean[]; play: number; label: string }) {
+  const { strokes, joined, play, label } = props;
   const lines = useRef<(SVGPolylineElement | null)[]>([]);
   const xs = strokes.flatMap((s) => s.points.map((p) => p.x));
   const minX = Math.min(...xs) - 0.45;
@@ -16,25 +22,24 @@ export function StrokeFigure({ strokes, play, label }: { strokes: SampledStroke[
 
   useEffect(() => {
     if (play === 0) return;
-    let delay = 0;
-    const running: Animation[] = [];
-    strokes.forEach((s, i) => {
-      const el = lines.current[i];
-      if (!el) return;
-      // About one body height a second, with a short pause between strokes.
-      const duration = Math.max(250, s.length * 900);
-      running.push(
-        el.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
-          duration,
-          delay,
-          fill: 'backwards',
-          easing: 'linear',
-        }),
-      );
-      delay += duration + 300;
-    });
-    return () => running.forEach((a) => a.cancel());
-  }, [play, strokes]);
+    const plan = playPlan(strokes, joined);
+    const els = strokes.map((_, i) => lines.current[i]);
+    const begun = performance.now();
+    let frame = 0;
+    const draw = (now: number) => {
+      const elapsed = now - begun;
+      strokes.forEach((s, i) => {
+        const along = Math.min(1, Math.max(0, (elapsed - plan.starts[i]!) / plan.durations[i]!)) * s.length;
+        els[i]?.setAttribute('points', pointsAttr(pointsUpTo(s, along)));
+      });
+      if (elapsed < plan.end) frame = requestAnimationFrame(draw);
+    };
+    draw(begun);
+    return () => {
+      cancelAnimationFrame(frame);
+      strokes.forEach((s, i) => els[i]?.setAttribute('points', pointsAttr(s.points)));
+    };
+  }, [play, strokes, joined]);
 
   const marks = strokeMarks(strokes);
   const dotR = 0.075;
@@ -50,8 +55,7 @@ export function StrokeFigure({ strokes, play, label }: { strokes: SampledStroke[
           ref={(el) => {
             lines.current[i] = el;
           }}
-          points={s.points.map((p) => `${p.x},${-p.y}`).join(' ')}
-          pathLength={1}
+          points={pointsAttr(s.points)}
           className="figure-stroke"
         />
       ))}
@@ -69,4 +73,8 @@ export function StrokeFigure({ strokes, play, label }: { strokes: SampledStroke[
       ))}
     </svg>
   );
+}
+
+function pointsAttr(points: Point[]): string {
+  return points.map((p) => `${p.x},${-p.y}`).join(' ');
 }

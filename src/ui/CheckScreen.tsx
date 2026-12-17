@@ -170,11 +170,12 @@ function FactsList({ letter, variant }: { letter: CharacterDef; variant: LetterV
 function CheckCard(props: { letter: CharacterDef; variant: LetterVariant; ticked: boolean; onToggle: () => void }) {
   const { letter, variant, ticked, onToggle } = props;
   const strokes = useMemo(() => letter.strokes.map(sampleStroke), [letter]);
+  const joined = useMemo(() => letter.strokes.map((s) => s.joined === true), [letter]);
   const [play, setPlay] = useState(0);
   return (
     <article className={ticked ? 'check-card check-card-ticked' : 'check-card'} aria-label={`Check ${letter.name}`}>
       <div className="check-figure">
-        <StrokeFigure strokes={strokes} play={play} label={`${letter.name}, with its start and end dots`} />
+        <StrokeFigure strokes={strokes} joined={joined} play={play} label={`${letter.name}, with its start and end dots`} />
         <button type="button" onClick={() => setPlay((n) => n + 1)}>
           Play {letter.name}
         </button>
@@ -213,12 +214,13 @@ function JoinCard(props: { join: JoinRow; variant: LetterVariant; ticked: boolea
   const { join, variant, ticked, onToggle } = props;
   const pair = findWord(join.example, { form: 'joined', hand: variant.hand })!;
   const strokes = useMemo(() => pair.strokes.map(sampleStroke), [pair]);
+  const joined = useMemo(() => pair.strokes.map((s) => s.joined === true), [pair]);
   const [play, setPlay] = useState(0);
   const name = joinName(join.example);
   return (
     <article className={ticked ? 'check-card check-card-ticked' : 'check-card'} aria-label={`Check ${name}`}>
       <div className="check-figure">
-        <StrokeFigure strokes={strokes} play={play} label={`${join.example} joined, with its start and end dots`} />
+        <StrokeFigure strokes={strokes} joined={joined} play={play} label={`${join.example} joined, with its start and end dots`} />
         <button type="button" onClick={() => setPlay((n) => n + 1)}>
           Play {name}
         </button>

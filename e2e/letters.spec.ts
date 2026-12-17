@@ -67,13 +67,26 @@ test('the OT plays a character beside its facts, ticks it, and the tick stays', 
   await expect(page.getByTestId('check-count')).toHaveText('0 of 62 ticked');
   const a = page.getByRole('article', { name: 'Check a', exact: true });
   await expect(a).toContainText('Anticlockwise round, back up to the body top, down');
+  // Play should look written by hand, one line growing from the start dot. A dash
+  // animation does not: Apple's WebKit draws a line of over 256 segments (a has 422)
+  // from a new place every 256 segments, so the letter grew from several places at once.
+  const drawn = () =>
+    a.locator('polyline').evaluateAll((els) =>
+      els.map((el) => ({ points: el.getAttribute('points')!.trim(), dash: getComputedStyle(el).strokeDasharray })),
+    );
+  const [whole] = await drawn();
   await a.getByRole('button', { name: 'Play a' }).click();
-  // Part way through the animation the stroke is only partly drawn.
   await page.waitForTimeout(600);
+  const [part] = await drawn();
   await evidence(page, 'check-a-playing');
+  expect(part!.dash).toBe('none');
+  // Part way through, the line is the first part of the stroke and nothing more.
+  expect(part!.points.length).toBeGreaterThan(0);
+  expect(part!.points.length).toBeLessThan(whole!.points.length);
+  expect(whole!.points.startsWith(part!.points)).toBe(true);
   await a.getByText('Not checked yet').click();
   await expect(page.getByTestId('check-count')).toHaveText('1 of 62 ticked');
-  await page.waitForTimeout(3500);
+  await expect.poll(async () => (await drawn())[0]!.points, { timeout: 6000 }).toBe(whole!.points);
   await evidence(page, 'check-lower');
 
   await page.reload();
