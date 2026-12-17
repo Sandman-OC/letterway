@@ -61,7 +61,7 @@ const MARKUP = `
 </g>
 <g><ellipse cx="830" cy="290" rx="50" ry="14" fill="#c9a26b"/><ellipse cx="830" cy="290" rx="24" ry="8" fill="#5b3a1f"/></g>
 <rect x="770" y="294" width="120" height="1000" fill="#e2c072"/>
-<text data-wiggle x="480" y="40" text-anchor="middle" font-size="32" font-weight="800" fill="#2b2745" stroke="#fff" stroke-width="5" paint-order="stroke" opacity="0" font-family="${FONT}">Wiggle wiggle!</text>`;
+<text data-wiggle x="660" y="44" text-anchor="middle" font-size="32" font-weight="800" fill="#2b2745" stroke="#fff" stroke-width="5" paint-order="stroke" opacity="0" font-family="${FONT}">Wiggle wiggle!</text>`;
 
 const AT = { x: 480, y: 288 };
 const BURROW = { x: 830, y: 292 };
