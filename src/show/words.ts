@@ -3,7 +3,7 @@
 
 export const SHOW_WORDS: Readonly<Record<string, string>> = {
   a: 'apple',
-  b: 'ball',
+  b: 'bat',
   c: 'cake',
   d: 'drum',
   e: 'egg',
@@ -31,14 +31,28 @@ export const SHOW_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** The scenes drawn so far. A letter with none plays the stand-in: the owl catches the child's picture. */
-export type SceneId = 'apple' | 'xray' | 'stand-in' | NToZScene;
+export type SceneId = 'apple' | 'xray' | 'stand-in' | BToMScene | NToZScene;
+
+/** The scenes for b to m: each is named for its letter's word. */
+type BToMScene = 'bat' | 'cake' | 'drum' | 'egg' | 'frog' | 'goal' | 'helicopter' | 'igloo' | 'jelly' | 'kangaroo' | 'lion' | 'monkey';
 
 /** The scenes for n to z: each is named for its letter's word. */
 type NToZScene = 'nest' | 'octopus' | 'penguin' | 'queen' | 'rocket' | 'snake' | 'train' | 'umbrella' | 'volcano' | 'whale' | 'yoyo' | 'zebra';
 
 const DRAWN: Readonly<Record<string, SceneId>> = {
   a: 'apple',
-  x: 'xray',
+  b: 'bat',
+  c: 'cake',
+  d: 'drum',
+  e: 'egg',
+  f: 'frog',
+  g: 'goal',
+  h: 'helicopter',
+  i: 'igloo',
+  j: 'jelly',
+  k: 'kangaroo',
+  l: 'lion',
+  m: 'monkey',
   n: 'nest',
   o: 'octopus',
   p: 'penguin',
@@ -49,6 +63,7 @@ const DRAWN: Readonly<Record<string, SceneId>> = {
   u: 'umbrella',
   v: 'volcano',
   w: 'whale',
+  x: 'xray',
   y: 'yoyo',
   z: 'zebra',
 };

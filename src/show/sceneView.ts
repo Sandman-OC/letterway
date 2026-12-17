@@ -1,4 +1,16 @@
 import { appleScene } from './scenes/apple.ts';
+import { batScene } from './scenes/bat.ts';
+import { cakeScene } from './scenes/cake.ts';
+import { drumScene } from './scenes/drum.ts';
+import { eggScene } from './scenes/egg.ts';
+import { frogScene } from './scenes/frog.ts';
+import { goalScene } from './scenes/goal.ts';
+import { helicopterScene } from './scenes/helicopter.ts';
+import { iglooScene } from './scenes/igloo.ts';
+import { jellyScene } from './scenes/jelly.ts';
+import { kangarooScene } from './scenes/kangaroo.ts';
+import { lionScene } from './scenes/lion.ts';
+import { monkeyScene } from './scenes/monkey.ts';
 import { nestScene } from './scenes/nest.ts';
 import { octopusScene } from './scenes/octopus.ts';
 import { penguinScene } from './scenes/penguin.ts';
@@ -33,6 +45,18 @@ const SCENES: Record<SceneId, SceneFactory> = {
   whale: whaleScene,
   yoyo: yoyoScene,
   zebra: zebraScene,
+  bat: batScene,
+  cake: cakeScene,
+  drum: drumScene,
+  egg: eggScene,
+  frog: frogScene,
+  goal: goalScene,
+  helicopter: helicopterScene,
+  igloo: iglooScene,
+  jelly: jellyScene,
+  kangaroo: kangarooScene,
+  lion: lionScene,
+  monkey: monkeyScene,
 };
 
 export interface SceneViewOptions {

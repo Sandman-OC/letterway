@@ -1,7 +1,10 @@
 // Letter Show's scene sounds, made with Web Audio like the tracing effects: no sound files ship.
 import { announce, audioContext } from '../sound/audio.ts';
 
-export type SceneSound = 'whoosh' | 'crunch' | 'neigh' | 'click' | 'buzz' | 'tada' | 'catch' | NToZSound;
+export type SceneSound = 'whoosh' | 'crunch' | 'neigh' | 'click' | 'buzz' | 'tada' | 'catch' | BToMSound | NToZSound;
+
+/** The sounds of the scenes for b to m. */
+type BToMSound = 'boing' | 'woof' | 'ting' | 'blow' | 'drum' | 'drumroll' | 'cymbal' | 'crack' | 'ribbit' | 'kick' | 'cheer' | 'chopper' | 'ork' | 'wobble' | 'roar' | 'hoot';
 
 /** The sounds of the scenes for n to z. */
 type NToZSound =
@@ -80,9 +83,9 @@ function glide(c: AudioContext, from: number, to: number, length: number, type: 
   osc.stop(t + length + 0.02);
 }
 
-/** A sawtooth through a low-pass filter, its pitch following `pitch` (seconds from now, hertz). */
-function voice(c: AudioContext, pitch: [number, number][], length: number, volume: number, cutoff: number): void {
-  const t = c.currentTime;
+/** A sawtooth through a low-pass filter, its pitch following `pitch` (seconds from its start, hertz). */
+function voice(c: AudioContext, pitch: [number, number][], length: number, volume: number, cutoff: number, delay = 0): void {
+  const t = c.currentTime + delay;
   const osc = c.createOscillator();
   const gain = c.createGain();
   const filter = c.createBiquadFilter();
@@ -98,6 +101,27 @@ function voice(c: AudioContext, pitch: [number, number][], length: number, volum
   osc.connect(filter).connect(gain).connect(c.destination);
   osc.start(t);
   osc.stop(t + length + 0.05);
+}
+
+/** A tone with a fast vibrato, `rate` times a second and `depth` hertz wide: a wobble. */
+function wobbly(c: AudioContext, freq: number, rate: number, depth: number, length: number, volume: number): void {
+  const t = c.currentTime;
+  const osc = c.createOscillator();
+  const lfo = c.createOscillator();
+  const lfoGain = c.createGain();
+  const gain = c.createGain();
+  osc.frequency.value = freq;
+  lfo.frequency.value = rate;
+  lfoGain.gain.value = depth;
+  lfo.connect(lfoGain).connect(osc.frequency);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(volume, t + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  osc.connect(gain).connect(c.destination);
+  for (const o of [osc, lfo]) {
+    o.start(t);
+    o.stop(t + length + 0.02);
+  }
 }
 
 const SOUNDS: Record<SceneSound, (c: AudioContext) => void> = {
@@ -168,6 +192,69 @@ const SOUNDS: Record<SceneSound, (c: AudioContext) => void> = {
   clop: (c) => {
     noise(c, 0.05, 900, 3, 0.5);
     noise(c, 0.05, 700, 3, 0.45, 0.16);
+  },
+  boing: (c) => {
+    glide(c, 160, 520, 0.18, 'sine', 0.25);
+    glide(c, 520, 300, 0.2, 'sine', 0.12, 0.17);
+  },
+  woof: (c) => voice(c, [[0, 300], [0.05, 420], [0.16, 210]], 0.2, 0.16, 1100),
+  ting: (c) => {
+    tone(c, 1568, 0.6, 'sine', 0.14);
+    tone(c, 2350, 0.35, 'sine', 0.05);
+  },
+  blow: (c) => noise(c, 0.9, 500, 0.6, 0.35, 0, 300),
+  drum: (c) => {
+    glide(c, 150, 48, 0.4, 'sine', 0.6);
+    noise(c, 0.04, 900, 0.8, 0.3);
+  },
+  // A snare roll: sixteen quick taps, getting louder.
+  drumroll: (c) => {
+    for (let i = 0; i < 16; i++) noise(c, 0.06, 1800, 0.7, 0.12 + i * 0.015, i * 0.07);
+  },
+  cymbal: (c) => {
+    noise(c, 1.4, 6500, 0.5, 0.25);
+    noise(c, 0.9, 9000, 0.8, 0.15);
+  },
+  crack: (c) => {
+    noise(c, 0.03, 2600, 1.2, 0.6);
+    noise(c, 0.04, 2100, 1.2, 0.45, 0.06);
+  },
+  // Two low croaks.
+  ribbit: (c) => {
+    voice(c, [[0, 140], [0.1, 170]], 0.13, 0.16, 700);
+    voice(c, [[0, 150], [0.12, 190]], 0.16, 0.16, 700, 0.17);
+  },
+  kick: (c) => {
+    glide(c, 130, 60, 0.14, 'sine', 0.5);
+    noise(c, 0.03, 1500, 1, 0.3);
+  },
+  // A crowd: a wide band of noise, with voices calling out over it.
+  cheer: (c) => {
+    noise(c, 1.8, 1300, 0.35, 0.22);
+    for (let i = 0; i < 6; i++) {
+      const f = 330 + Math.random() * 260;
+      voice(c, [[0, f], [0.25, f * 1.35], [0.6, f * 1.1]], 0.65, 0.025, 1600, Math.random() * 0.8);
+    }
+  },
+  // Rotor blades: low thumps, a little over 13 a second.
+  chopper: (c) => {
+    for (let i = 0; i < 26; i++) noise(c, 0.05, 260, 1, 0.12 + 0.18 * Math.sin((i / 25) * Math.PI), i * 0.075);
+  },
+  ork: (c) => {
+    voice(c, [[0, 520], [0.1, 360]], 0.14, 0.1, 1400);
+    voice(c, [[0, 560], [0.1, 380]], 0.14, 0.1, 1400, 0.2);
+  },
+  wobble: (c) => wobbly(c, 330, 11, 60, 0.9, 0.12),
+  roar: (c) => {
+    noise(c, 1.1, 320, 0.8, 0.5, 0, 140);
+    voice(c, [[0, 120], [0.3, 140], [1, 80]], 1.1, 0.14, 700);
+  },
+  // Ooh ooh, ah ah.
+  hoot: (c) => {
+    glide(c, 480, 820, 0.14, 'triangle', 0.16);
+    glide(c, 480, 860, 0.14, 'triangle', 0.16, 0.18);
+    glide(c, 900, 600, 0.16, 'triangle', 0.16, 0.38);
+    glide(c, 900, 600, 0.16, 'triangle', 0.16, 0.58);
   },
 };
 

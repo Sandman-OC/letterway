@@ -45,17 +45,27 @@ test("every letter's scene word starts with that letter, lower case and capital 
   }
 });
 
-test('a and A play the apple, x and X the x-ray, and letters not yet drawn the stand-in', () => {
-  assert.deepEqual(
-    ['a', 'A', 'x', 'X', 'b'].map((c) => [c, showWord(c), sceneFor(c)]),
-    [
-      ['a', 'apple', 'apple'],
-      ['A', 'apple', 'apple'],
-      ['x', 'x-ray', 'xray'],
-      ['X', 'x-ray', 'xray'],
-      ['b', 'ball', 'stand-in'],
-    ],
-  );
+// The planned scene table for b to m, with b as a baseball batter's bat rather than a ball.
+test('a to m and x play their own scenes, lower case and capital alike', () => {
+  const table = [
+    ['a', 'apple', 'apple'],
+    ['b', 'bat', 'bat'],
+    ['c', 'cake', 'cake'],
+    ['d', 'drum', 'drum'],
+    ['e', 'egg', 'egg'],
+    ['f', 'frog', 'frog'],
+    ['g', 'goal', 'goal'],
+    ['h', 'helicopter', 'helicopter'],
+    ['i', 'igloo', 'igloo'],
+    ['j', 'jelly', 'jelly'],
+    ['k', 'kangaroo', 'kangaroo'],
+    ['l', 'lion', 'lion'],
+    ['m', 'monkey', 'monkey'],
+    ['x', 'x-ray', 'xray'],
+  ];
+  for (const [letter, word, scene] of table) {
+    for (const c of [letter!, letter!.toUpperCase()]) assert.deepEqual([c, showWord(c), sceneFor(c)], [c, word, scene]);
+  }
 });
 
 // The plan's scenes for n to z: "each replaces the stand-in for its lower-case and capital letter".

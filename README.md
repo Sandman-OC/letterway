@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 205 unit tests and 71 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 205 unit tests and 95 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -222,6 +222,28 @@ Writing games:
   - **x** and **X**: the doctor presses a button and the x-ray screen shows the dancer's skeleton;
     with the screen off they look quite ordinary behind the glass. The last letter plays a long
     dance with sparkles and "Wow!".
+  - **b** to **m**, each with its own character, sounds and a bigger finale on the round's last
+    letter:
+    - **b** is for bat: the batter hits the pitch and a puppy in the outfield leaps and catches it.
+      Finale: a home run, and the puppy flips.
+    - **c** is for cake: a candle drops onto the cake and lights. Finale: two children blow
+      the candles out.
+    - **d** is for drum: a bear bangs the drum, boom boom. Finale: a drum roll and a cymbal crash.
+    - **e** is for egg: the hen knocks and the egg cracks a little more. Finale: a chick hatches,
+      wearing the shell as a hat.
+    - **f** is for frog: the frog leaps and snaps up a fly. Finale: a belly flop into the pond.
+    - **g** is for goal: the cat in goal dives the wrong way and the ball hits the net. Finale:
+      the crowd cheers.
+    - **h** is for helicopter: it lifts off with the pilot waving, and lands. Finale: a
+      loop-the-loop.
+    - **i** is for igloo: a seal in a bobble hat pops out of the door. Finale: three seals.
+    - **j** is for jelly: a mouse taps the jelly with a spoon and it wobbles and giggles. Finale:
+      the jelly bounces off its plate and back.
+    - **k** is for kangaroo: a kangaroo in sunglasses hops over a log. Finale: a joey peeks out.
+    - **l** is for lion: the lion roars, its mane puffs out and the bird on its head is blown
+      off. Finale: it roars a rainbow.
+    - **m** is for monkey: the monkey swings from vine to vine. Finale: it swings with a banana
+      and eats it.
   - **n** to **z** (all but x), each with a character acting the word out, and a bigger finale:
     - **n** nest: a bird drops a twig on the nest, which grows; at the finale three chicks peep out.
     - **o** octopus: it waves all eight arms in turn, with bubbles; at the finale, a cloud of ink.
@@ -241,8 +263,6 @@ Writing games:
     - **y** yo-yo: the child spins it down and back while the cat watches; at the finale, around
       the world.
     - **z** zebra: it kicks up its heels and a meerkat holds up a 10; at the finale its stripes wiggle.
-  - Every other letter has its word (b is for ball, c is for cake and so on) and, until its own
-    scene is drawn, a stand-in: the owl catches the child's picture for that letter.
 - **Sound Detective**: the app says a letter's sound (the OT's recording of the sound, else the
   letter's name) and shows three cards: the letter and two that look like it, such as b, d and p,
   or m, n and h. The child taps a card and traces that letter. The right letter plays one action

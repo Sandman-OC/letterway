@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { chooseSetting, drag, evidence, openCharacter, openOtArea, recordSounds, recordSpeech, sounds, spoken, strokePath, traceStroke } from './helpers.ts';
+import { chooseSetting, drag, evidence, openCharacter, openOtArea, recordSounds, recordSpeech, sounds, spoken, strokePath, traceOnce, traceStroke } from './helpers.ts';
 
 async function traceA(page: Page): Promise<void> {
   await traceStroke(page, 0, 0.55);
@@ -206,3 +206,36 @@ test('in Road Trip each finished stroke honks and leaving the road bumps', async
   await drag(page, await strokePath(page, 1));
   await expect.poll(() => effects(page)).toEqual(['start', 'bump', 'honk', 'start', 'honk', 'finish']);
 });
+
+// Each of the scenes for b to m has its own sounds, made with Web Audio:
+// "drawn in code like the a and x scenes, each with a Web Audio sound".
+// The sounds each scene's first action plays, in order, after the tracing's own.
+const SCENE_SOUNDS = [
+  ['b', ['pop', 'crack', 'woof']],
+  ['c', ['pop', 'ting']],
+  ['d', ['drum', 'drum']],
+  ['e', ['click', 'click', 'crack']],
+  ['f', ['boing', 'catch', 'ribbit']],
+  ['g', ['kick', 'whoosh']],
+  ['h', ['chopper']],
+  ['i', ['pop', 'ork']],
+  ['j', ['ting', 'wobble']],
+  ['k', ['boing', 'drum']],
+  ['l', ['roar']],
+  ['m', ['hoot', 'whoosh']],
+] as const;
+
+for (const [letter, expected] of SCENE_SOUNDS) {
+  test(`Letter Show's ${letter} scene plays its own sounds for a finished ${letter}`, async ({ page }) => {
+    await recordSounds(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
+    await page.getByRole('button', { name: 'Letter Show' }).click();
+    await page.getByRole('button', { name: `Play ${letter}`, exact: true }).click();
+    await traceOnce(page);
+    await expect(page.getByTestId('show-scene')).toHaveAttribute('data-acted', '1');
+    await expect
+      .poll(() => effects(page).then((all) => all.filter((e) => e.startsWith('scene-'))), { timeout: 5000 })
+      .toEqual(expected.map((s) => `scene-${s}`));
+  });
+}

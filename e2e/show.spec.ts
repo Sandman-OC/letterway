@@ -138,3 +138,37 @@ test('n to z, but x, each open their own scene, capitals too; a round of o waves
   await expect(scene).toHaveAttribute('data-acted', '3');
   await expect(scene).toHaveAttribute('data-finale', 'played');
 });
+
+// The scenes for b to m, from the plan's scene table, with b as a baseball
+// batter's bat rather than a ball. Each letter opens its own scene, not the owl
+// stand-in, and a finished tracing plays one action of it.
+const B_TO_M = [
+  ['b', 'bat'],
+  ['c', 'cake'],
+  ['d', 'drum'],
+  ['e', 'egg'],
+  ['f', 'frog'],
+  ['g', 'goal'],
+  ['h', 'helicopter'],
+  ['i', 'igloo'],
+  ['j', 'jelly'],
+  ['k', 'kangaroo'],
+  ['l', 'lion'],
+  ['m', 'monkey'],
+] as const;
+
+for (const [letter, word] of B_TO_M) {
+  test(`${letter} is for ${word}: its own scene plays one action for a finished ${letter}`, async ({ page }) => {
+    await page.goto('/');
+    await openLetterShow(page, letter);
+    const scene = page.getByTestId('show-scene');
+    await expect(scene).toHaveAttribute('data-scene', word);
+    await expect(page.getByRole('button', { name: `Say ${letter} is for ${word}` })).toBeVisible();
+    await traceOnce(page);
+    await expect(page.getByRole('img', { name: '1 of 5' })).toBeVisible();
+    await expect(scene).toHaveAttribute('data-acted', '1');
+    // Part way through the action, for the picture.
+    await page.waitForTimeout(700);
+    await evidence(page, `show-${word}`);
+  });
+}

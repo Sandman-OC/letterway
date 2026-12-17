@@ -40,8 +40,13 @@ export async function traceOnce(page: Page): Promise<void> {
   await strokePath(page, 0);
   const strokes = await page.evaluate(() => [0, 1, 2, 3].filter((i) => window.__traceView!.clientPath(i).length > 0).length);
   for (let i = 0; i < strokes; i++) {
-    await traceStroke(page, i, 0.55);
     const path = await strokePath(page, i);
+    // The dot on i and j is placed with one tap.
+    if (path.length < 3) {
+      await drag(page, path.slice(0, 1));
+      continue;
+    }
+    await traceStroke(page, i, 0.55);
     await drag(page, path.slice(Math.round(path.length * 0.55) - 1));
   }
 }
