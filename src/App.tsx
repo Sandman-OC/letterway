@@ -43,12 +43,13 @@ const ACTIVITIES: Activity[] = [
 
 type Screen =
   | { name: 'home' }
-  | { name: 'picker'; activity: ActivityId }
+  /** `road`: opened in Road Trip, so its characters are traced as roads. */
+  | { name: 'picker'; activity: ActivityId; road?: boolean }
   /** The word lists the child sees, to pick one from. */
-  | { name: 'word-lists' }
-  | { name: 'words'; list: string }
+  | { name: 'word-lists'; road?: boolean }
+  | { name: 'words'; list: string; road?: boolean }
   /** `list` is the row the character was picked from, for Next; `back` is where Back goes. */
-  | { name: 'trace'; char: string; list: string[]; back: Screen }
+  | { name: 'trace'; char: string; list: string[]; back: Screen; road?: boolean }
   /** The writing games. */
   | { name: 'games' }
   | { name: 'show-picker' }
@@ -56,6 +57,8 @@ type Screen =
   /** Letter Garden; `back` is where Back goes: the Games list or the Letter Show round it was opened from. */
   | { name: 'garden'; back: Screen }
   | { name: 'detective' }
+  /** Road Trip's own home: the activities, or the child's task, to pick a character to drive. */
+  | { name: 'road' }
   | { name: 'speed' }
   | { name: 'ot' }
   | { name: 'check' }
@@ -113,8 +116,11 @@ export function App({ status }: { status: AppStatus }) {
   const shownLists = (child ? listsFor(wordLists, child.wordLists) : wordLists)
     .map((l) => ({ ...l, words: l.words.filter((w) => findCharacter(wordId(w))) }))
     .filter((l) => l.words.length > 0);
-  const openWords = () =>
-    setScreen(shownLists.length === 1 ? { name: 'words', list: shownLists[0]!.id } : { name: 'word-lists' });
+  // Pickers and word lists opened in Road Trip open their characters as roads, and go back to Road Trip.
+  const road = 'road' in screen && screen.road === true;
+  const roadOrHome = () => setScreen(road ? { name: 'road' } : { name: 'home' });
+  const openWords = (road = false) =>
+    setScreen(shownLists.length === 1 ? { name: 'words', list: shownLists[0]!.id, road } : { name: 'word-lists', road });
 
   if (screen.name === 'ot') {
     return (
@@ -150,6 +156,7 @@ export function App({ status }: { status: AppStatus }) {
     const next = nextIn(list, char);
     return (
       <TraceScreen
+        look={road ? 'road' : undefined}
         key={char}
         char={char}
         settings={settings}
@@ -222,7 +229,12 @@ export function App({ status }: { status: AppStatus }) {
     </button>
   );
   const settingsSheet = sheet && <SettingsSheet settings={settings} onChange={changeSettings} onClose={() => setSheet(false)} />;
-  const tiles = (chars: string[], task: Task | null, open: (c: string) => Screen = (c) => ({ name: 'trace', char: c, list: chars, back: screen }), verb = 'Trace') => (
+  const tiles = (
+    chars: string[],
+    task: Task | null,
+    open: (c: string) => Screen = (c) => ({ name: 'trace', char: c, list: chars, back: screen, road }),
+    verb = road ? 'Drive' : 'Trace',
+  ) => (
     <div className="letter-tiles">
       {chars.map((c) => {
         const def = findCharacter(c)!;
@@ -248,7 +260,7 @@ export function App({ status }: { status: AppStatus }) {
     return (
       <main className="home">
         <header className="home-head">
-          <button type="button" onClick={home}>
+          <button type="button" onClick={roadOrHome}>
             Back
           </button>
           <h1>Words</h1>
@@ -256,7 +268,7 @@ export function App({ status }: { status: AppStatus }) {
         </header>
         <nav className="word-list-buttons" aria-label="Word lists">
           {shownLists.map((l) => (
-            <button key={l.id} type="button" className="activity activity-words" onClick={() => setScreen({ name: 'words', list: l.id })}>
+            <button key={l.id} type="button" className="activity activity-words" onClick={() => setScreen({ name: 'words', list: l.id, road })}>
               <span className="activity-title">{l.name}</span>
               <span className="hint">{l.words.length === 1 ? '1 word' : `${l.words.length} words`}</span>
             </button>
@@ -272,7 +284,7 @@ export function App({ status }: { status: AppStatus }) {
     return (
       <main className="home">
         <header className="home-head">
-          <button type="button" onClick={() => (shownLists.length > 1 ? setScreen({ name: 'word-lists' }) : home())}>
+          <button type="button" onClick={() => (shownLists.length > 1 ? setScreen({ name: 'word-lists', road }) : roadOrHome())}>
             Back
           </button>
           <h1>{wordsList.name}</h1>
@@ -329,6 +341,12 @@ export function App({ status }: { status: AppStatus }) {
             </span>
             <span className="activity-title">Sound Detective</span>
           </button>
+          <button type="button" className="activity activity-road" onClick={() => setScreen({ name: 'road' })}>
+            <span className="activity-face" aria-hidden="true">
+              🚗
+            </span>
+            <span className="activity-title">Road Trip</span>
+          </button>
         </nav>
         {settingsSheet}
       </main>
@@ -367,12 +385,54 @@ export function App({ status }: { status: AppStatus }) {
     );
   }
 
+  if (games && screen.name === 'road') {
+    // A child with a task drives its characters; otherwise every activity, as on the home screen.
+    const wordsButton = shownLists.length > 0 && (
+      <button type="button" className={taskLetters.length > 0 ? 'activity activity-words task-words' : 'activity activity-words'} onClick={() => openWords(true)}>
+        <span className="activity-face" aria-hidden="true">
+          cat
+        </span>
+        <span className="activity-title">Words</span>
+      </button>
+    );
+    return (
+      <main className="home">
+        <header className="home-head">
+          <button type="button" onClick={() => setScreen({ name: 'games' })}>
+            Back
+          </button>
+          <h1>Road Trip</h1>
+          {gear}
+        </header>
+        {taskLetters.length > 0 ? (
+          <>
+            <section aria-label="Task letters">{tiles(taskLetters, null, (c) => ({ name: 'trace', char: c, list: taskLetters, back: screen, road: true }), 'Drive')}</section>
+            {wordsButton}
+          </>
+        ) : (
+          <nav className="activities" aria-label="Road Trip activities">
+            {ACTIVITIES.map((a) => (
+              <button key={a.id} type="button" className={`activity activity-${a.id}`} onClick={() => setScreen({ name: 'picker', activity: a.id, road: true })}>
+                <span className="activity-face" aria-hidden="true">
+                  {a.face}
+                </span>
+                <span className="activity-title">{a.title}</span>
+              </button>
+            ))}
+            {wordsButton}
+          </nav>
+        )}
+        {settingsSheet}
+      </main>
+    );
+  }
+
   if (screen.name === 'picker') {
     const activity = ACTIVITIES.find((a) => a.id === screen.activity)!;
     return (
       <main className="home">
         <header className="home-head">
-          <button type="button" onClick={home}>
+          <button type="button" onClick={roadOrHome}>
             Back
           </button>
           <h1>{activity.title}</h1>
@@ -403,7 +463,7 @@ export function App({ status }: { status: AppStatus }) {
           )}
           <section aria-label="Task">{tiles(taskLetters, task)}</section>
           {shownLists.length > 0 && (
-            <button type="button" className="activity activity-words task-words" onClick={openWords}>
+            <button type="button" className="activity activity-words task-words" onClick={() => openWords()}>
               <span className="activity-face" aria-hidden="true">
                 cat
               </span>
@@ -423,7 +483,7 @@ export function App({ status }: { status: AppStatus }) {
             </button>
           ))}
           {shownLists.length > 0 && (
-            <button type="button" className="activity activity-words" onClick={openWords}>
+            <button type="button" className="activity activity-words" onClick={() => openWords()}>
               <span className="activity-face" aria-hidden="true">
                 cat
               </span>

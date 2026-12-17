@@ -242,6 +242,15 @@ Writing games:
   flower at 3 and a big flower at 10, its petals a colour for each letter (shared by its capital).
   The plant of the newest tracing grows in, and tapping a plant says its letter. With no child
   chosen it shows the progress of tracing with no child chosen.
+- **Road Trip**: the child picks a shape, letter, numeral or word (from the same activities as
+  the home screen, or the letters of their task) and drives it. The path is a road with a dashed
+  white centre line, the start is a green Go flag and each end a red stop sign, with a house at
+  the last one. A small car drives along the road under the child's finger, facing the way it
+  goes. Leaving the road stops the car with a bump, under the child's own off-path rule and its
+  sound switch; each finished stroke honks; the finished character parks the car at the house
+  with confetti, then Well done. It is the usual tracing surface in a new look, so every tracing
+  rule and setting applies, and each drive is saved for the OT's report and ticks the child's
+  task like any tracing. No reward game follows a drive.
 
 Release (piece 10):
 

@@ -155,7 +155,7 @@ function activityOf(name: string): string {
 
 /** Goes back from a trace screen or picker to the home screen. */
 export async function goHome(page: Page): Promise<void> {
-  const home = page.getByRole('navigation', { name: 'Activities' }).or(page.getByRole('region', { name: 'Task' }));
+  const home = page.getByRole('navigation', { name: 'Activities', exact: true }).or(page.getByRole('region', { name: 'Task', exact: true }));
   await home.or(page.getByRole('button', { name: 'Back', exact: true })).first().waitFor();
   for (let i = 0; i < 3 && !(await home.isVisible()); i++) await page.getByRole('button', { name: 'Back', exact: true }).click();
   await home.waitFor();
@@ -171,7 +171,7 @@ export async function openCharacter(page: Page, name: string): Promise<void> {
   await page.locator('main.home').waitFor();
   if (!(await tile.isVisible())) {
     await goHome(page);
-    const activities = page.getByRole('navigation', { name: 'Activities' });
+    const activities = page.getByRole('navigation', { name: 'Activities', exact: true });
     if (await activities.isVisible()) await activities.getByRole('button', { name: activityOf(name) }).click();
   }
   await tile.click();

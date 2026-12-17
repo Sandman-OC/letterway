@@ -9,6 +9,7 @@ import type { LetterSize, Settings } from '../settings.ts';
 import { drawDemoHand } from './demoHand.ts';
 import { CueClock } from './strokePlay.ts';
 import type { DemoCue } from './tipTalk.ts';
+import { BUMP_MS, CONFETTI_MS, PARK_MS, ROAD, carLength, drawBump, drawCar, drawConfetti, drawFlag, drawHouse, drawStart, drawStop, houseSize, housePlace, parkingSpot } from './roadLook.ts';
 import { DOTTED_THIRDS } from './writingLines.ts';
 
 export interface TraceViewOptions {
@@ -24,6 +25,8 @@ export interface TraceViewOptions {
   metrics?: Metrics;
   /** Speed check scribble: a pencil line follows the pen anywhere, with no tracing rules. */
   freeDraw?: boolean;
+  /** Road Trip: the path is a road and a car drives it. The tracing rules are the same. */
+  look?: 'road';
   onEvent?: (e: TraceEvent) => void;
 }
 
@@ -47,6 +50,9 @@ const COLORS = {
   head: '#2fa84f',
   demo: '#f08a24',
 };
+
+/** Where Road Trip's car is: at a start or carry-on point, driving, stopped off the road, or parked by the house. */
+export type CarState = 'waiting' | 'driving' | 'stopped' | 'parked';
 
 /** Share of the tracing area's height the letter box fills, per size setting. */
 const SIZE_SCALE: Record<LetterSize, number> = { big: 1, medium: 0.78, small: 0.58 };
@@ -108,6 +114,15 @@ export class TraceView {
   private hint = false;
   /** What the child's hand did in this tracing, for the OT's reports. */
   private recorder = new AttemptRecorder();
+  /** Road Trip: when the car last left the road, and when it set off to park, in performance.now() ms. */
+  private bumpAt: number | null = null;
+  private parkAt: number | null = null;
+  /** The car left the road and has not carried on since: it stays stopped after the finger lifts. */
+  private offRoad = false;
+  /** The car's last heading, kept where the road gives none (a dot, or after the end). */
+  private carAngle = 0;
+  /** The car's last screen place, where it sets off to park from. */
+  private carAt: Point | null = null;
 
   constructor(host: HTMLElement, opts: TraceViewOptions) {
     this.host = host;
@@ -188,6 +203,18 @@ export class TraceView {
     return this.recorder;
   }
 
+  private get road(): boolean {
+    return this.opts.look === 'road' && !this.opts.freeDraw;
+  }
+
+  /** Road Trip's car, for the screen around it and for end-to-end tests; null in the plain look. */
+  get car(): CarState | null {
+    if (!this.road) return null;
+    if (this.parkAt !== null) return 'parked';
+    const phase = this.tracer.phase;
+    return phase === 'drawing' ? 'driving' : this.offRoad ? 'stopped' : 'waiting';
+  }
+
   get demoPlaying(): boolean {
     return this.demoLast !== null;
   }
@@ -223,6 +250,10 @@ export class TraceView {
     this.tracer = this.makeTracer();
     this.hint = false;
     this.recorder = new AttemptRecorder();
+    this.bumpAt = null;
+    this.parkAt = null;
+    this.offRoad = false;
+    this.carAt = null;
     this.pencil = [];
     this.free = [];
     this.active = null;
@@ -366,6 +397,15 @@ export class TraceView {
       if (ev.type === 'missed') this.recorder.missedStarts++;
       if (ev.type === 'off-path') this.recorder.offPath++;
       if (ev.type === 'started' && ev.joined) this.recorder.carryOn(ev.stroke);
+      if (ev.type === 'off-path') {
+        this.bumpAt = performance.now();
+        this.offRoad = true;
+      }
+      if (ev.type === 'started' || ev.type === 'resumed') this.offRoad = false;
+      if (this.road && ev.type === 'letter-done') {
+        this.parkAt = performance.now();
+        this.baseDirty = true;
+      }
       if (ev.type === 'missed' && this.guide === 'none' && !this.hint) {
         this.hint = true;
         this.baseDirty = true;
@@ -392,6 +432,8 @@ export class TraceView {
     if (this.baseDirty) this.drawBase();
     this.drawTrail();
     this.drawTip();
+    const car = this.car;
+    if (car && this.host.dataset.car !== car) this.host.dataset.car = car;
     const drawnAt = performance.now();
     if (this.oldestPending !== null) {
       this.opts.metrics?.recordFrame(this.oldestPending, drawnAt);
@@ -427,7 +469,7 @@ export class TraceView {
     const ctx = this.baseCtx;
     const w = this.host.clientWidth;
     this.begin(ctx);
-    ctx.fillStyle = COLORS.paper;
+    ctx.fillStyle = this.road ? ROAD.grass : COLORS.paper;
     ctx.fillRect(0, 0, w, this.host.clientHeight);
 
     const guide = (y: number, color: string, dash: number[], width: number) => {
@@ -459,6 +501,10 @@ export class TraceView {
     const show = this.guide;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    if (this.road) {
+      this.drawRoad(ctx, show);
+      return;
+    }
     if (show === 'model') {
       const band = 2 * t.halfWidth * this.scale;
       t.strokes.forEach((s, i) => {
@@ -495,6 +541,120 @@ export class TraceView {
         ctx.fillText(String(t.strokeIndex + 1), q.x - r * 1.6, q.y - r * 1.2);
       }
     }
+  }
+
+  /** The base layer's road: the road and its centre line, the Go flag, the stop sign and the house. */
+  private drawRoad(ctx: CanvasRenderingContext2D, show: Guide): void {
+    const t = this.tracer;
+    const parked = this.parkAt !== null;
+    if (show === 'model') {
+      const band = 2 * t.halfWidth * this.scale;
+      const kerb = Math.max(3, band * 0.12);
+      t.strokes.forEach((s) => {
+        this.path(ctx, s);
+        ctx.lineWidth = band + kerb;
+        ctx.strokeStyle = ROAD.kerb;
+        ctx.stroke();
+      });
+      t.strokes.forEach((s, i) => {
+        this.path(ctx, s);
+        ctx.lineWidth = band;
+        const current = i === t.strokeIndex;
+        ctx.strokeStyle = i < t.strokeIndex ? ROAD.roadDone : current && t.phase === 'off' ? ROAD.roadOff : ROAD.road;
+        ctx.stroke();
+      });
+      t.strokes.forEach((s) => {
+        this.path(ctx, s);
+        ctx.lineWidth = Math.max(2, this.scale * 0.022);
+        ctx.lineCap = 'butt';
+        ctx.setLineDash([this.scale * 0.08, this.scale * 0.07]);
+        ctx.strokeStyle = ROAD.centre;
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      ctx.lineCap = 'round';
+    }
+    const last = t.strokes[t.strokes.length - 1];
+    if (last && (show === 'model' || parked)) {
+      const end = this.toScreen(last.points[last.points.length - 1]!);
+      drawHouse(ctx, housePlace(end, this.scale, this.host.clientWidth), houseSize(this.scale));
+    }
+    const s = t.stroke;
+    if (!s) return;
+    if (show === 'none' && !this.hint) return;
+    const r = Math.max(10, this.scale * 0.075);
+    if (show === 'model') drawStop(ctx, this.toScreen(s.points[s.points.length - 1]!), r * 1.35);
+    if (t.progress === 0) {
+      const q = this.toScreen(s.points[0]!);
+      // The car waits just behind the start, so the flag stands to one side of the road
+      // (the side nearer the top) and the stroke number to the other.
+      const b = this.toScreen(pointAt(s, Math.min(0.05, s.length)));
+      const len = Math.hypot(b.x - q.x, b.y - q.y);
+      const d = len > 0 ? { x: (b.x - q.x) / len, y: (b.y - q.y) / len } : { x: 1, y: 0 };
+      let n = { x: d.y, y: -d.x };
+      if (n.y > 0 || (n.y === 0 && n.x > 0)) n = { x: -n.x, y: -n.y };
+      const side = carLength(this.scale) * 0.28 + r;
+      drawFlag(ctx, { x: q.x + n.x * side, y: q.y + n.y * side }, r * 1.15, n.x > 0.3);
+      drawStart(ctx, q, r * 1.15);
+      if (show === 'model') this.arrow(ctx, s);
+      if (t.strokes.length > 1) {
+        ctx.fillStyle = COLORS.pencil;
+        ctx.font = `600 ${Math.round(r * 1.6)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(t.strokeIndex + 1), q.x - n.x * side * 1.6, q.y - n.y * side * 1.6);
+      }
+    }
+  }
+
+  /** The car on the tip layer: on the road where the tracing has reached, shaking after a bump, or parking. */
+  private drawRoadCar(ctx: CanvasRenderingContext2D): void {
+    const t = this.tracer;
+    const now = performance.now();
+    const len = carLength(this.scale);
+    let at: Point;
+    let angle = this.carAngle;
+    if (this.parkAt !== null) {
+      const last = t.strokes[t.strokes.length - 1]!;
+      const end = this.toScreen(last.points[last.points.length - 1]!);
+      const house = housePlace(end, this.scale, this.host.clientWidth);
+      const spot = parkingSpot(house, this.scale);
+      const from = this.carAt ?? end;
+      const k = Math.min(1, (now - this.parkAt) / PARK_MS);
+      const ease = 1 - (1 - k) * (1 - k);
+      at = { x: from.x + (spot.x - from.x) * ease, y: from.y + (spot.y - from.y) * ease };
+      // It turns from the road's last heading to face the house as it pulls in.
+      angle = this.carAngle + shortestTurn(this.carAngle, 0) * ease;
+      drawCar(ctx, at, angle, len);
+      const since = (now - this.parkAt - PARK_MS) / 1000;
+      if (since >= 0 && since < CONFETTI_MS / 1000) {
+        const size = houseSize(this.scale);
+        drawConfetti(ctx, { x: house.x + size / 2, y: house.y - size }, this.scale, since);
+      }
+      if (since < CONFETTI_MS / 1000) this.schedule();
+      return;
+    }
+    const s = t.stroke;
+    if (!s) return;
+    // With nothing shown, the car would give the start away; it waits until the child finds it.
+    if (this.guide === 'none' && !this.hint && t.progress === 0 && t.phase !== 'drawing') return;
+    at = this.toScreen(pointAt(s, t.progress));
+    const ahead = 0.04;
+    const a = this.toScreen(pointAt(s, Math.max(0, Math.min(t.progress, s.length - ahead))));
+    const b = this.toScreen(pointAt(s, Math.min(s.length, t.progress + ahead)));
+    if (s.length > ahead * 2 && (a.x !== b.x || a.y !== b.y)) angle = Math.atan2(b.y - a.y, b.x - a.x);
+    this.carAngle = angle;
+    // Waiting at a start, the car sits just behind it, so the start dot under it can be seen and touched.
+    if (t.progress === 0 && t.phase !== 'drawing') at = { x: at.x - Math.cos(angle) * len * 0.75, y: at.y - Math.sin(angle) * len * 0.75 };
+    this.carAt = at;
+    if (this.bumpAt !== null && now - this.bumpAt < BUMP_MS) {
+      const k = (now - this.bumpAt) / BUMP_MS;
+      const shake = Math.sin(k * Math.PI * 6) * (1 - k) * len * 0.12;
+      at = { x: at.x - Math.sin(angle) * shake, y: at.y + Math.cos(angle) * shake };
+      drawBump(ctx, at, len, k);
+      this.schedule();
+    }
+    drawCar(ctx, at, angle, len);
   }
 
   /** A small arrowhead a short way along the stroke, showing which way to go. */
@@ -657,6 +817,7 @@ export class TraceView {
       }
     }
     const t = this.tracer;
+    if (this.road && !this.demoPlaying) this.drawRoadCar(ctx);
     if (!this.opts.freeDraw && t.progress > 0 && t.phase !== 'drawing' && t.head) {
       // Where to carry on after lifting or leaving the path.
       const q = this.toScreen(t.head);
@@ -717,6 +878,12 @@ export class TraceView {
     if (tip) drawDemoHand(ctx, this.toScreen(tip), Math.max(60, this.scale * 0.55), this.opts.settings.hand === 'left', this.opts.settings.handTone);
     this.schedule();
   }
+}
+
+/** The turn from heading `from` to heading `to`, between -pi and pi. */
+function shortestTurn(from: number, to: number): number {
+  const d = (to - from) % (Math.PI * 2);
+  return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d;
 }
 
 /** An event's time as wall-clock ms; coalesced samples carry their own. */

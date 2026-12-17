@@ -1651,6 +1651,10 @@ button.link {
   background: #46a9c4;
 }
 
+.activity-road {
+  background: #5b8f3a;
+}
+
 .picker-heading {
   margin: 8px 0 0;
   font-size: 1.2rem;

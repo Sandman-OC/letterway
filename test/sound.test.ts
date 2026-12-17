@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseClip, type ClipKind } from '../src/sound/clips.ts';
-import { effectFor } from '../src/sound/effects.ts';
+import { effectFor, roadEffectFor } from '../src/sound/effects.ts';
 import { DEFAULT_SETTINGS } from '../src/settings.ts';
 
 const kept = (...kinds: ClipKind[]) => new Set(kinds);
@@ -40,4 +40,16 @@ test('the off-path sound has its own switch, apart from the other effects', () =
   assert.equal(effectFor(off, { effects: false, offPathSound: true }), 'off-path');
   assert.equal(effectFor(off, { effects: true, offPathSound: false }), null);
   assert.equal(effectFor({ type: 'letter-done' }, { effects: false, offPathSound: true }), null);
+});
+
+// Road Trip, from the plan for new writing games: "Leaving the road stops the car
+// with a bump, under the child's off-path rule and sound. Finishing a stroke honks."
+test("Road Trip honks for a finished stroke and bumps off the road, under the same switches", () => {
+  const off = { type: 'off-path', stroke: 0, rule: 'stay', progress: 0.4 } as const;
+  assert.equal(roadEffectFor({ type: 'stroke-done', stroke: 0 }, DEFAULT_SETTINGS), 'honk');
+  assert.equal(roadEffectFor(off, DEFAULT_SETTINGS), 'bump');
+  assert.equal(roadEffectFor({ type: 'started', stroke: 0 }, DEFAULT_SETTINGS), 'start');
+  assert.equal(roadEffectFor({ type: 'letter-done' }, DEFAULT_SETTINGS), 'finish');
+  assert.equal(roadEffectFor(off, { effects: true, offPathSound: false }), null);
+  assert.equal(roadEffectFor({ type: 'stroke-done', stroke: 0 }, { effects: false, offPathSound: true }), null);
 });

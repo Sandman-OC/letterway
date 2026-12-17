@@ -187,3 +187,22 @@ test("Sound Detective plays the OT's recording of b's sound, whatever Say is set
   await expect.poll(() => recordings(page)).toEqual(['recording:sound:b', 'recording:sound:b']);
   expect(await spoken(page)).toEqual([]);
 });
+
+// Road Trip, from the plan for new writing games: "Leaving the road stops the car
+// with a bump, under the child's off-path rule and sound. Finishing a stroke honks."
+test('in Road Trip each finished stroke honks and leaving the road bumps', async ({ page }) => {
+  await recordSounds(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: 'Road Trip' }).click();
+  await page.getByRole('button', { name: 'Shapes' }).click();
+  await page.getByRole('button', { name: 'Drive cross', exact: true }).click();
+  const down = await strokePath(page, 0);
+  const k = Math.round(down.length / 2);
+  await drag(page, [...down.slice(0, k), { x: down[k - 1]!.x + 220, y: down[k - 1]!.y }]);
+  await expect.poll(() => effects(page)).toEqual(['start', 'bump']);
+  // Carrying on from where the car stopped is silent; the stroke's end honks.
+  await drag(page, down.slice(k - 1));
+  await drag(page, await strokePath(page, 1));
+  await expect.poll(() => effects(page)).toEqual(['start', 'bump', 'honk', 'start', 'honk', 'finish']);
+});

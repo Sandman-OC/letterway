@@ -3,7 +3,7 @@ import type { TraceEvent } from '../engine/tracer.ts';
 import type { Settings } from '../settings.ts';
 import { announce, audioContext } from './audio.ts';
 
-export type Effect = 'start' | 'stroke' | 'finish' | 'off-path';
+export type Effect = 'start' | 'stroke' | 'finish' | 'off-path' | 'honk' | 'bump';
 
 /**
  * The effect a tracing event plays under `settings`, or null for none.
@@ -24,6 +24,17 @@ export function effectFor(event: TraceEvent, settings: Pick<Settings, 'effects' 
     default:
       return null;
   }
+}
+
+/**
+ * Road Trip's effects: the same milestones and switches as `effectFor`, with
+ * a honk for each finished stroke and a bump for leaving the road.
+ */
+export function roadEffectFor(event: TraceEvent, settings: Pick<Settings, 'effects' | 'offPathSound'>): Effect | null {
+  const effect = effectFor(event, settings);
+  if (effect === 'stroke') return 'honk';
+  if (effect === 'off-path') return 'bump';
+  return effect;
 }
 
 interface Note {
@@ -62,6 +73,18 @@ const EFFECTS: Record<Effect, Note[]> = {
   ],
   // A gentle falling "boop": a hint, not a telling-off.
   'off-path': [{ at: 0, freq: 300, to: 170, length: 0.22, type: 'sine', volume: 0.3 }],
+  // A friendly two-tone "beep beep", two notes a third apart sounding together.
+  honk: [
+    { at: 0, freq: 392, length: 0.13, type: 'square', volume: 0.1 },
+    { at: 0, freq: 494, length: 0.13, type: 'square', volume: 0.1 },
+    { at: 0.18, freq: 392, length: 0.2, type: 'square', volume: 0.1 },
+    { at: 0.18, freq: 494, length: 0.2, type: 'square', volume: 0.1 },
+  ],
+  // A soft low thud as the car bumps off the road.
+  bump: [
+    { at: 0, freq: 150, to: 60, length: 0.18, type: 'sine', volume: 0.45 },
+    { at: 0.05, freq: 110, to: 55, length: 0.14, type: 'triangle', volume: 0.2 },
+  ],
 };
 
 /** Plays `effect`; silent where the browser has no Web Audio. */

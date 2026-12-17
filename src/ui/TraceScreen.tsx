@@ -11,9 +11,10 @@ import { saveAttempt } from '../storage/attempts.ts';
 import { SettingsSheet } from './SettingsSheet.tsx';
 import { Mascot } from '../art/Mascot.tsx';
 import { stickerBitmaps, type StickerSet } from '../art/stickers.ts';
-import { effectFor, playEffect } from '../sound/effects.ts';
+import { effectFor, playEffect, roadEffectFor } from '../sound/effects.ts';
 import { sayCharacter } from '../sound/voice.ts';
 import { TipTalk, type DemoCue } from './tipTalk.ts';
+import { ROAD_FINISH_MS } from './roadLook.ts';
 import { TraceView } from './traceView.ts';
 import { usePictureBitmaps } from './usePicture.ts';
 import { sayWord } from '../words/audio.ts';
@@ -38,6 +39,11 @@ interface Props {
   /** Records a finished tracing and says what it earned. */
   onFinished: (char: string) => Finish;
   onSettings: (s: Settings) => void;
+  /**
+   * Road Trip: the path is a road and a car drives it. Well done waits until
+   * the car has parked, and no reward game follows: the drive is the game.
+   */
+  look?: 'road';
 }
 
 /** How long the finished letter and its star show before the reward game. */
@@ -81,7 +87,7 @@ export function keep(attempt: Attempt): void {
   setTimeout(() => void saveAttempt(attempt).catch(() => undefined), 0);
 }
 
-export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFinished, onSettings }: Props) {
+export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFinished, onSettings, look }: Props) {
   const letter = findCharacter(char, settings)!;
   const fiveStars = settings.mode === 'five-stars';
   const host = useRef<HTMLDivElement>(null);
@@ -138,23 +144,26 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
     if (settings.trail === 'stickers' && !stickers) return;
     const ctx = { owner: child ?? GUEST, char, settings, rule, star: fiveStars ? step + 1 : null };
     let kept = false;
+    let parked = 0;
     const v = new TraceView(host.current, {
       letter,
       settings,
       rule,
+      look,
       picture: picture.bitmaps.get(pictureChars[0]!)!,
       strokePictures: word?.strokeLetters.map((c) => picture.bitmaps.get(c)!),
       stickers: stickers ?? undefined,
       onEvent: (e) => {
         if (e.type === 'started' || e.type === 'resumed') setTipStroke(e.stroke);
         else if (e.type === 'stroke-done') setTipStroke(Math.min(e.stroke + 1, letter.strokes.length - 1));
-        const effect = effectFor(e, settings);
+        const effect = look === 'road' ? roadEffectFor(e, settings) : effectFor(e, settings);
         if (effect) playEffect(effect);
         if (e.type !== 'letter-done') return;
         const finish = finished.current(char);
         kept = true;
         keep(toAttempt(v.attempt, true, { ...ctx, star: finish.star }));
-        setDone(finish);
+        if (look === 'road') parked = window.setTimeout(() => setDone(finish), ROAD_FINISH_MS);
+        else setDone(finish);
       },
     });
     view.current = v;
@@ -165,6 +174,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       playDemo(v);
     }
     return () => {
+      clearTimeout(parked);
       // A surface replaced mid-demo (a setting changed, or React's development
       // remount) plays the demo again on the new one.
       if (v.demoPlaying) autoDemo.current = true;
@@ -174,13 +184,13 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       if (view.current === v) view.current = null;
       if (window.__traceView === v) window.__traceView = undefined;
     };
-  }, [picture, stickers, letter, settings, rule.pathWidth, rule.guide, char, round, child, step]);
+  }, [picture, stickers, letter, settings, rule.pathWidth, rule.guide, char, round, child, step, look]);
 
   // A whole tracing earns a game, after a moment to see the star. In 5 stars
   // mode that is the fifth star; a game after every star would bury the
   // tracing under five games.
   useEffect(() => {
-    if (!done?.complete || !settings.games) return;
+    if (!done?.complete || !settings.games || look === 'road') return;
     const timer = setTimeout(() => setGame(takeNextGame()), GAME_DELAY_MS);
     return () => clearTimeout(timer);
   }, [done]);
