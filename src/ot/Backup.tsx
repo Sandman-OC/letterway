@@ -92,8 +92,8 @@ export function BackupPage({ profiles, onRestored, onBack }: BackupPageProps) {
     setMessage({
       text:
         backup.kind === 'everything'
-          ? `Restored ${holds(backup, true)}.`
-          : `Added ${backup.profiles[0]!.name} with ${holds(backup, false)}.`,
+          ? `Restored ${holds(next.written, true)}.`
+          : `Added ${backup.profiles[0]!.name} with ${holds(next.written, false)}.`,
     });
   };
 

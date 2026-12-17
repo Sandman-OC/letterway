@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ownTipKey, readOwnTipKey, type OwnTip, type OwnTips, type TipSlot } from '../letters/tips.ts';
+import type { TipWordsRecord } from '../ot/backup.ts';
 import { deleteValue, entries, setValue } from './db.ts';
-
-/** The OT's words for one tip, as a backup file carries them. */
-export interface OwnTipRecord extends OwnTip {
-  char: string;
-  slot: TipSlot;
-}
 
 let loaded: Promise<Map<string, OwnTip>> | null = null;
 
@@ -38,7 +33,7 @@ export async function deleteOwnTip(char: string, slot: TipSlot): Promise<void> {
   forgetOwnTips();
 }
 
-export async function allOwnTips(): Promise<OwnTipRecord[]> {
+export async function allOwnTips(): Promise<TipWordsRecord[]> {
   const own = await loadOwnTips();
   return [...own].flatMap(([key, tip]) => {
     const read = readOwnTipKey(key);

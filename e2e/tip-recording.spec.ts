@@ -149,7 +149,8 @@ test("the OT's tip words and recording go to another device in a whole backup, a
   await family.getByRole('button', { name: 'Backup and sharing' }).click();
   await family.getByTestId('open-backup').setInputFiles(ivyFile);
   await family.getByRole('button', { name: 'Add Ivy' }).click();
-  await expect(family.getByRole('status')).toHaveText('Added Ivy with 0 pictures, 1 voice recording and 1 reworded stroke tip.');
+  // The message counts what was added: the recording, and none of the words.
+  await expect(family.getByRole('status')).toHaveText('Added Ivy with 0 pictures and 1 voice recording.');
   await family.getByRole('button', { name: 'Back' }).click();
   await family.getByRole('button', { name: 'Voice recordings' }).click();
   await expect(familyRow.getByTestId('tip-words').first()).toHaveText('Start a little below the top. Down, and flick.Then the crossbar.Your words');

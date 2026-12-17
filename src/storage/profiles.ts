@@ -55,8 +55,12 @@ export function saveActiveChild(id: string | null): void {
   }
 }
 
-/** Restores a backup in one transaction and returns the children and word lists the device now has. */
-export async function restoreBackup(backup: Backup, current: Profile[]): Promise<{ profiles: Profile[]; wordLists: WordList[] }> {
+/**
+ * Restores a backup in one transaction and returns the children and word lists
+ * the device now has, and what was written: a child's file leaves out the
+ * voice recordings and tip words the device already had.
+ */
+export async function restoreBackup(backup: Backup, current: Profile[]): Promise<{ profiles: Profile[]; wordLists: WordList[]; written: Backup }> {
   const keys = [...(await pictureKeys()), ...(await attemptKeys()), ...(await recordingKeys()), ...(await clipKeys()), ...(await ownTipKeys())];
   const plan = planRestore(backup, current, keys, await loadWordLists());
   await applyChanges([
@@ -70,5 +74,5 @@ export async function restoreBackup(backup: Backup, current: Profile[]): Promise
     { key: PROFILES, value: plan.profiles },
   ]);
   forgetOwnTips();
-  return { profiles: plan.profiles, wordLists: plan.wordLists };
+  return { profiles: plan.profiles, wordLists: plan.wordLists, written: { ...backup, clips: plan.clips, tipWords: plan.tipWords } };
 }
