@@ -4,6 +4,41 @@ A free handwriting tracing app for the children an occupational therapist (OT) w
 written for the iPad and usable in any modern browser. It is an installable web app: no server,
 no accounts, and everything it saves stays in the device's own storage.
 
+**Try it: [letterway.pages.dev](https://letterway.pages.dev)** (best on an iPad, works in any
+modern browser; add it to the Home Screen to use it offline).
+
+<p>
+  <img src="docs/screenshots/home.png" alt="Letterway's home screen: an owl mascot above four activities, Shapes, Lower case, Capitals and Numerals" width="49%">
+  <img src="docs/screenshots/traced-a.png" alt="A traced letter a, its trail stamped with sea-creature stickers, and the Well done panel" width="49%">
+</p>
+
+## At a glance
+
+- **What it does:** children trace letters, numerals, shapes and words in Victorian Modern
+  Cursive, stroke by stroke, with their own pictures along the trail. Their occupational
+  therapist sets tasks, prints PDF worksheets, records their own voice and replays every
+  tracing in a report.
+- **Stack:** TypeScript, React 19 and Vite; the tracing surface is plain Canvas 2D driven by
+  pointer events outside React's render cycle; Pixi.js for the reward games; pdf-lib for
+  worksheets; IndexedDB for storage; a service worker for offline use. Hosted as static files
+  on Cloudflare Pages.
+- **Engineering choices worth a look:**
+  - Letters are stroke data checked by unit tests against a table of facts taken from the
+    Department of Education's handwriting guide ([`docs/victoria-letters.md`](docs/victoria-letters.md)),
+    including the joins between letters in joined writing.
+  - Apple Pencil input uses coalesced and predicted pointer events, and the app has a built-in
+    speed check that measures input handling time against a 2 ms budget.
+  - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
+    device except in backup files the therapist chooses to share.
+  - 184 unit tests and 51 Playwright end-to-end journeys run in WebKit at an iPad's size
+    (Chromium for microphone and sound journeys).
+- **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
+  trade-offs (web app versus native iPad app) and the build order.
+
+<img src="docs/screenshots/report-replay.png" alt="A child's report: the progress grid, and a tracing of t replayed with a colour for each touch" width="60%">
+
+## Background
+
 The plan, the remix and the build order are in [`docs/PLAN.md`](docs/PLAN.md). The Victorian
 Modern Cursive stroke facts every letter must match are in
 [`docs/victoria-letters.md`](docs/victoria-letters.md).
