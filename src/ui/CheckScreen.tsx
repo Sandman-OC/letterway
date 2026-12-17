@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import factsDocument from '../../docs/victoria-letters.md?raw';
 import { sampleStroke } from '../engine/geometry.ts';
 import { factsFor, parseFacts, parseJoins, type JoinRow } from '../letters/facts.ts';
-import { tipFor, tipPhrases } from '../letters/tips.ts';
+import { tipFor, tipPhrases, type OwnTips } from '../letters/tips.ts';
 import { findWord } from '../letters/words.ts';
 import {
   findLetter,
@@ -14,9 +14,13 @@ import {
   type LetterVariant,
 } from '../letters/victorian.ts';
 import { checkKey, joinCheckKey, loadChecks, saveChecks } from '../storage/checks.ts';
+import { useOwnTips } from '../storage/tips.ts';
 import { StrokeFigure } from './StrokeFigure.tsx';
 
 const FACTS = parseFacts(factsDocument);
+
+/** The OT's own tip words (Voice recordings), shown and said in place of the built-in ones. */
+const OwnTipsHere = createContext<OwnTips | undefined>(undefined);
 const JOINS = parseJoins(factsDocument);
 
 type CheckSet = CharacterKind | 'joins';
@@ -81,6 +85,7 @@ export function CheckScreen({ initial, onBack }: { initial: LetterVariant; onBac
   const variant = useMemo(() => ({ form, hand }), [form, hand]);
 
   useEffect(() => saveChecks(checks), [checks]);
+  const own = useOwnTips() ?? undefined;
 
   const all = VICTORIAN_LETTERS.map((l) => findLetter(l.char, variant)!);
   const joins = form === 'joined' ? JOINS : [];
@@ -96,64 +101,67 @@ export function CheckScreen({ initial, onBack }: { initial: LetterVariant; onBac
   const formName = `${form === 'joined' ? 'Joined' : 'Unjoined'}, ${hand === 'left' ? 'left-handed' : 'right-handed'}`;
 
   return (
-    <div className="check-screen">
-      <header className="bar no-print">
-        <button type="button" onClick={onBack}>
-          Back
-        </button>
-        <span className="bar-title">Check the letters</span>
-        <span className="check-count" data-testid="check-count">
-          {ticked} of {all.length + joins.length} ticked
-        </span>
-        <button type="button" onClick={() => window.print()}>
-          Print check sheet
-        </button>
-      </header>
-      <main className="check-body no-print">
-        <p className="check-intro">
-          Each character is drawn from the stroke data the children trace. Play it, compare it with the guide&apos;s
-          words beside it, and tick it when it matches how you teach it. Play also says its stroke tip, the words a
-          child hears and sees as the demo hand draws each stroke. Only lower case has a joined form; capitals
-          and numerals are the same in every form. In the joined form, Joins shows each kind of join between two
-          letters on an example pair; its tick covers every pair joined that way.
-        </p>
-        <div className="settings">
-          <Chips name="check-form" legend="Letter form" value={form} onChange={setForm} choices={FORMS} />
-          <Chips name="check-hand" legend="Formations" value={hand} onChange={setHand} choices={HANDS} />
-          <Chips name="check-set" legend="Show" value={kind} onChange={setKind} choices={form === 'joined' ? JOINED_SETS : SETS} />
-        </div>
-        <div className="check-grid">
-          {kind === 'joins' &&
-            joins.map((j) => (
-              <JoinCard
-                key={`${hand}-${j.example}`}
-                join={j}
-                variant={variant}
-                ticked={checks.has(joinCheckKey(j.example, variant))}
-                onToggle={() => toggle(joinCheckKey(j.example, variant))}
-              />
-            ))}
-          {all
-            .filter((l) => l.kind === kind)
-            .map((l) => (
-              <CheckCard
-                key={`${form}-${hand}-${l.char}`}
-                letter={l}
-                variant={variant}
-                ticked={checks.has(checkKey(l.char, variant))}
-                onToggle={() => toggle(checkKey(l.char, variant))}
-              />
-            ))}
-        </div>
-      </main>
-      <CheckSheet letters={all} joins={joins} variant={variant} formName={formName} checks={checks} />
-    </div>
+    <OwnTipsHere.Provider value={own}>
+      <div className="check-screen">
+        <header className="bar no-print">
+          <button type="button" onClick={onBack}>
+            Back
+          </button>
+          <span className="bar-title">Check the letters</span>
+          <span className="check-count" data-testid="check-count">
+            {ticked} of {all.length + joins.length} ticked
+          </span>
+          <button type="button" onClick={() => window.print()}>
+            Print check sheet
+          </button>
+        </header>
+        <main className="check-body no-print">
+          <p className="check-intro">
+            Each character is drawn from the stroke data the children trace. Play it, compare it with the guide&apos;s
+            words beside it, and tick it when it matches how you teach it. Play also says its stroke tip, the words a
+            child hears and sees as the demo hand draws each stroke; where you wrote your own words under Voice
+            recordings, they show as Your tip. Only lower case has a joined form; capitals
+            and numerals are the same in every form. In the joined form, Joins shows each kind of join between two
+            letters on an example pair; its tick covers every pair joined that way.
+          </p>
+          <div className="settings">
+            <Chips name="check-form" legend="Letter form" value={form} onChange={setForm} choices={FORMS} />
+            <Chips name="check-hand" legend="Formations" value={hand} onChange={setHand} choices={HANDS} />
+            <Chips name="check-set" legend="Show" value={kind} onChange={setKind} choices={form === 'joined' ? JOINED_SETS : SETS} />
+          </div>
+          <div className="check-grid">
+            {kind === 'joins' &&
+              joins.map((j) => (
+                <JoinCard
+                  key={`${hand}-${j.example}`}
+                  join={j}
+                  variant={variant}
+                  ticked={checks.has(joinCheckKey(j.example, variant))}
+                  onToggle={() => toggle(joinCheckKey(j.example, variant))}
+                />
+              ))}
+            {all
+              .filter((l) => l.kind === kind)
+              .map((l) => (
+                <CheckCard
+                  key={`${form}-${hand}-${l.char}`}
+                  letter={l}
+                  variant={variant}
+                  ticked={checks.has(checkKey(l.char, variant))}
+                  onToggle={() => toggle(checkKey(l.char, variant))}
+                />
+              ))}
+          </div>
+        </main>
+        <CheckSheet letters={all} joins={joins} variant={variant} formName={formName} checks={checks} />
+      </div>
+    </OwnTipsHere.Provider>
   );
 }
 
 function FactsList({ letter, variant }: { letter: CharacterDef; variant: LetterVariant }) {
   const rows = factsFor(FACTS, letter.char, letter.kind, variant);
-  const tip = tipFor(letter, variant);
+  const tip = tipFor(letter, variant, useContext(OwnTipsHere));
   return (
     <dl className="facts">
       <dt>Strokes</dt>
@@ -167,7 +175,7 @@ function FactsList({ letter, variant }: { letter: CharacterDef; variant: LetterV
           ]),
       )}
       {tip && [
-        <dt key="tip-t">Tip</dt>,
+        <dt key="tip-t">{tip.own ? 'Your tip' : 'Tip'}</dt>,
         <dd key="tip-d">
           {tip.strokes.length === 1 ? (
             tipPhrases(tip)[0]
@@ -188,7 +196,8 @@ function CheckCard(props: { letter: CharacterDef; variant: LetterVariant; ticked
   const { letter, variant, ticked, onToggle } = props;
   const strokes = useMemo(() => letter.strokes.map(sampleStroke), [letter]);
   const joined = useMemo(() => letter.strokes.map((s) => s.joined === true), [letter]);
-  const tip = useMemo(() => tipFor(letter, variant), [letter, variant]);
+  const own = useContext(OwnTipsHere);
+  const tip = useMemo(() => tipFor(letter, variant, own), [letter, variant, own]);
   const [play, setPlay] = useState(0);
   return (
     <article className={ticked ? 'check-card check-card-ticked' : 'check-card'} aria-label={`Check ${letter.name}`}>

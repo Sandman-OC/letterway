@@ -9,6 +9,8 @@ import { pictureKeys, storedPicture } from './pictures.ts';
 import { recordingKey, type WordList } from '../words/model.ts';
 import { loadWordLists, recordingKeys, storedRecording, WORD_LISTS } from './words.ts';
 import { clipKeys, storedClip } from './clips.ts';
+import { ownTipKey } from '../letters/tips.ts';
+import { forgetOwnTips, ownTipKeys } from './tips.ts';
 
 const PROFILES = 'profiles';
 const PIN = 'pin';
@@ -55,7 +57,7 @@ export function saveActiveChild(id: string | null): void {
 
 /** Restores a backup in one transaction and returns the children and word lists the device now has. */
 export async function restoreBackup(backup: Backup, current: Profile[]): Promise<{ profiles: Profile[]; wordLists: WordList[] }> {
-  const keys = [...(await pictureKeys()), ...(await attemptKeys()), ...(await recordingKeys()), ...(await clipKeys())];
+  const keys = [...(await pictureKeys()), ...(await attemptKeys()), ...(await recordingKeys()), ...(await clipKeys()), ...(await ownTipKeys())];
   const plan = planRestore(backup, current, keys, await loadWordLists());
   await applyChanges([
     ...plan.deleteKeys.map((key) => ({ key, value: undefined })),
@@ -64,7 +66,9 @@ export async function restoreBackup(backup: Backup, current: Profile[]): Promise
     ...plan.recordings.map((r) => ({ key: recordingKey(r.word), value: storedRecording(r) })),
     { key: WORD_LISTS, value: plan.wordLists },
     ...plan.clips.map((c) => ({ key: clipKey(c.kind, c.char), value: storedClip(c) })),
+    ...plan.tipWords.map((w) => ({ key: ownTipKey(w.char, w.slot), value: { start: w.start, strokes: w.strokes } })),
     { key: PROFILES, value: plan.profiles },
   ]);
+  forgetOwnTips();
   return { profiles: plan.profiles, wordLists: plan.wordLists };
 }

@@ -2,6 +2,7 @@ import { APP_NAME } from '../app.ts';
 import { readProgress } from '../play/stars.ts';
 import { attemptPrefix, GUEST, readAttempts, type Attempt } from '../reports/attempt.ts';
 import { DEFAULT_SETTINGS, GAME_TIMES, ROUND_LENGTHS, type GameTime, type RoundLength, type Settings } from '../settings.ts';
+import { cleanOwnTip, ownTipKey, readOwnTipKey, type OwnTip, type TipSlot } from '../letters/tips.ts';
 import { clipKey, readClipKey, type ClipRecord } from '../sound/clips.ts';
 import { listsFor, readRecordingKey, type WordList } from '../words/model.ts';
 import { readPictureKey, type PictureOwner, type Profile, type Task } from './model.ts';
@@ -41,8 +42,16 @@ export interface Backup extends WordsPart {
   pictures: PictureRecord[];
   /** Saved tracings: in a child's file only theirs; in a whole backup, everyone's and no child chosen's. */
   attempts: Attempt[];
-  /** The OT's recordings of characters' names and letters' sounds. Files saved before them have none. */
+  /** The OT's recordings of characters' names, letters' sounds and stroke tips. Files saved before them have none. */
   clips: ClipRecord[];
+  /** The OT's own words for stroke tips. Files saved before them have none. */
+  tipWords: TipWordsRecord[];
+}
+
+/** The OT's words for one stroke tip, as a backup file carries them. */
+export interface TipWordsRecord extends OwnTip {
+  char: string;
+  slot: TipSlot;
 }
 
 // Files saved before the app had its name carry this, so it stays.
@@ -61,8 +70,9 @@ export function everythingBackup(
   savedAt: Date,
   words: WordsPart = NO_WORDS,
   clips: ClipRecord[] = [],
+  tipWords: TipWordsRecord[] = [],
 ): Backup {
-  return { kind: 'everything', savedAt: savedAt.toISOString(), profiles, pictures, attempts, ...words, clips };
+  return { kind: 'everything', savedAt: savedAt.toISOString(), profiles, pictures, attempts, ...words, clips, tipWords };
 }
 
 /**
@@ -71,7 +81,7 @@ export function everythingBackup(
  * same pictures on a family's iPad without replacing that iPad's shared set.
  * The word lists the OT gave the child go with them, with the recordings of
  * their words. Every recording of a character goes too, so the child hears
- * the OT's voice there.
+ * the OT's voice there, and her words for every stroke tip.
  */
 export function childBackup(
   profile: Profile,
@@ -80,6 +90,7 @@ export function childBackup(
   savedAt: Date,
   words: WordsPart = NO_WORDS,
   clips: ClipRecord[] = [],
+  tipWords: TipWordsRecord[] = [],
 ): Backup {
   const owner: PictureOwner = { child: profile.id };
   const own = pictures.filter((p) => sameOwner(p.owner, owner));
@@ -98,6 +109,7 @@ export function childBackup(
     wordLists,
     recordings: words.recordings.filter((r) => used.has(r.word)),
     clips,
+    tipWords,
   };
 }
 
@@ -137,6 +149,7 @@ export function encodeBackup(backup: Backup): string {
     wordLists: backup.wordLists,
     recordings: backup.recordings.map((r) => ({ word: r.word, type: r.type, data: toBase64(r.bytes) })),
     clips: backup.clips.map((c) => ({ kind: c.kind, char: c.char, type: c.type, data: toBase64(c.bytes) })),
+    tipWords: backup.tipWords,
   });
 }
 
@@ -232,6 +245,16 @@ function readClip(raw: unknown): ClipRecord {
   }
 }
 
+function readTipWords(raw: unknown): TipWordsRecord {
+  const damaged = new BackupError("A stroke tip's words in this file are damaged.");
+  if (!isRecord(raw) || typeof raw.char !== 'string' || typeof raw.start !== 'string' || !Array.isArray(raw.strokes)) throw damaged;
+  const read = readOwnTipKey(ownTipKey(raw.char, raw.slot as TipSlot));
+  if (!read || read.slot !== raw.slot || !raw.strokes.every((w) => typeof w === 'string')) throw damaged;
+  const words = cleanOwnTip({ start: raw.start, strokes: raw.strokes as string[] }, raw.strokes.length);
+  if (!words) throw damaged;
+  return { char: read.char, slot: read.slot, ...words };
+}
+
 function readOwner(raw: unknown, ids: Set<string>): PictureOwner {
   if (raw === 'shared') return 'shared';
   if (isRecord(raw) && typeof raw.child === 'string' && ids.has(raw.child)) return { child: raw.child };
@@ -277,7 +300,9 @@ export function parseBackup(text: string): Backup {
   const listIds = new Set(wordLists.map((l) => l.id));
   for (const p of profiles) if (p.wordLists) p.wordLists = p.wordLists.filter((id) => listIds.has(id));
   const clips = Array.isArray(raw.clips) ? raw.clips.map(readClip) : [];
-  return { kind, savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '', profiles, pictures, attempts, wordLists, recordings, clips };
+  // Files saved before the OT could reword stroke tips have none.
+  const tipWords = Array.isArray(raw.tipWords) ? raw.tipWords.map(readTipWords) : [];
+  return { kind, savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '', profiles, pictures, attempts, wordLists, recordings, clips, tipWords };
 }
 
 export interface RestorePlan {
@@ -289,6 +314,7 @@ export interface RestorePlan {
   wordLists: WordList[];
   recordings: RecordingRecord[];
   clips: ClipRecord[];
+  tipWords: TipWordsRecord[];
   /** Picture, attempt and recording keys to delete before the file's are written. */
   deleteKeys: string[];
 }
@@ -300,15 +326,17 @@ export interface RestorePlan {
  * file adds that child, or replaces the same child brought back from an
  * earlier file, and leaves everyone else alone. Its word lists are added, or
  * replace the same lists, and its recordings replace the device's recordings
- * of the same words. Its recordings of characters are added only where the
- * device has none, so restoring a child never replaces the OT's voice already
- * on the device.
+ * of the same words. Its recordings of characters, and her words for stroke
+ * tips, are added only where the device has none, so restoring a child never
+ * replaces the OT's voice or words already on the device.
  */
 export function planRestore(backup: Backup, current: Profile[], keys: string[], lists: WordList[] = []): RestorePlan {
   const { pictures, attempts, recordings } = backup;
   if (backup.kind === 'everything') {
-    const deleteKeys = keys.filter((k) => readPictureKey(k) || k.startsWith('attempt:') || readRecordingKey(k) !== null || readClipKey(k) !== null);
-    return { profiles: backup.profiles, pictures, attempts, wordLists: backup.wordLists, recordings, clips: backup.clips, deleteKeys };
+    const deleteKeys = keys.filter(
+      (k) => readPictureKey(k) || k.startsWith('attempt:') || readRecordingKey(k) !== null || readClipKey(k) !== null || readOwnTipKey(k) !== null,
+    );
+    return { profiles: backup.profiles, pictures, attempts, wordLists: backup.wordLists, recordings, clips: backup.clips, tipWords: backup.tipWords, deleteKeys };
   }
   const child = backup.profiles[0]!;
   const at = current.findIndex((p) => p.id === child.id);
@@ -323,5 +351,6 @@ export function planRestore(backup: Backup, current: Profile[], keys: string[], 
   const added = backup.wordLists.filter((l) => !lists.some((m) => m.id === l.id));
   const held = new Set(keys);
   const clips = backup.clips.filter((c) => !held.has(clipKey(c.kind, c.char)));
-  return { profiles, pictures, attempts, wordLists: [...kept, ...added], recordings, clips, deleteKeys };
+  const tipWords = backup.tipWords.filter((w) => !held.has(ownTipKey(w.char, w.slot)));
+  return { profiles, pictures, attempts, wordLists: [...kept, ...added], recordings, clips, tipWords, deleteKeys };
 }

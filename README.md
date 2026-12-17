@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 205 unit tests and 95 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 212 unit tests and 98 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -192,6 +192,15 @@ Stroke tips:
   follows the demo, then the stroke the child is on. In 5 stars mode it hides at stars 4 and 5.
 - **Stroke tips** in the tracing settings: Say and show (the default), Show only, or Off.
 - **Check the letters** shows each tip beside the guide's words, and Play says it with the strokes.
+- The OT can change any tip to the words her children know: **Words** under each character's
+  **Tip** on **Voice recordings**, a line for each stroke, with **Use the built-in words** to go
+  back. Characters with a left-handed formation have a separate left-handed tip. Her words show in
+  the strip and on Check the letters (as **Your tip**), and the device's voice says them; joined
+  letters use her stroke words after their own entry start.
+- She can also record herself reading a tip (up to 12 seconds). Her recording plays with the demo
+  in place of the device's voice, and the hand waits at the end until it finishes. Joined letters
+  and **Show only** do not play it. Her words and tip recordings travel in backup files and
+  children's files; a child's file adds only the words and recordings the other device lacks.
 
 Reward games (piece 7):
 

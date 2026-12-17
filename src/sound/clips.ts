@@ -3,8 +3,17 @@
 // under Node.
 import type { Spoken } from '../settings.ts';
 
-/** What a recording says: a character's name ("bee"), or its sound (/b/). */
-export type ClipKind = 'name' | 'sound';
+/**
+ * What a recording says: a character's name ("bee"), its sound (/b/), or its
+ * stroke tip, right-handed or (for a character with a left-handed formation)
+ * left-handed.
+ */
+export type ClipKind = 'name' | 'sound' | 'tip' | 'tip-left';
+
+/** The recording of a tip in `slot` (letters/tips.ts). */
+export function tipClipKind(slot: 'right' | 'left'): ClipKind {
+  return slot === 'left' ? 'tip-left' : 'tip';
+}
 
 /** A recording as it is kept and as a backup file carries it. */
 export interface ClipRecord {
@@ -21,7 +30,7 @@ export function clipKey(kind: ClipKind, char: string): string {
 
 /** The kind and character a recording key names, or null for any other key. */
 export function readClipKey(key: string): { kind: ClipKind; char: string } | null {
-  const m = /^recording:(name|sound):(.+)$/.exec(key);
+  const m = /^recording:(name|sound|tip|tip-left):(.+)$/.exec(key);
   return m ? { kind: m[1] as ClipKind, char: m[2]! } : null;
 }
 
@@ -31,7 +40,7 @@ export function readClipKey(key: string): { kind: ClipKind; char: string } | nul
  * without that recording it falls back to the name. A name plays the OT's
  * recording where there is one, else the device's voice.
  */
-export function chooseClip(spoken: Spoken, recorded: ReadonlySet<ClipKind>): ClipKind | 'device' {
+export function chooseClip(spoken: Spoken, recorded: ReadonlySet<ClipKind>): 'name' | 'sound' | 'device' {
   if (spoken === 'sound' && recorded.has('sound')) return 'sound';
   return recorded.has('name') ? 'name' : 'device';
 }

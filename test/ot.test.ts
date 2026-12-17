@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { BackupError, childBackup, encodeBackup, everythingBackup, parseBackup, planRestore, type PictureRecord } from '../src/ot/backup.ts';
 import { DEFAULT_SETTINGS } from '../src/settings.ts';
 import { clipKey, type ClipRecord } from '../src/sound/clips.ts';
+import { ownTipKey } from '../src/letters/tips.ts';
+import type { TipWordsRecord } from '../src/ot/backup.ts';
 import { letterDone, pictureKey, recordFinish, setTask, taskDone, type Profile } from '../src/ot/model.ts';
 
 const png = (name: string) => new Uint8Array(readFileSync(join(import.meta.dirname, '..', 'public', name)));
@@ -167,6 +169,52 @@ test('a backup saved before voice recordings existed reads with none', () => {
   const older = JSON.parse(encodeBackup(everythingBackup([leo], [], [], SAVED, undefined, clips)));
   delete older.clips;
   assert.deepEqual(parseBackup(JSON.stringify(older)).clips, []);
+});
+
+// From the approved plan's part "let the OT reword and record each stroke
+// tip": her words and her recordings of tips go in whole backups and children's
+// files, and older files without them still restore.
+const tipWords: TipWordsRecord[] = [
+  { char: 't', slot: 'right', start: 'Start under the top line.', strokes: ['Down, and flick.', 'Then give it a belt, left to right.'] },
+  { char: 't', slot: 'left', start: 'Start under the top line.', strokes: ['Down, and flick.', 'Then a belt, from the right.'] },
+];
+const tipClip: ClipRecord = { kind: 'tip', char: 't', type: 'audio/wav', bytes: SAY_A };
+
+test("a whole backup carries the OT's tip words and tip recordings, and restoring it replaces the device's", () => {
+  const backup = parseBackup(encodeBackup(everythingBackup([ivy], [], [], SAVED, undefined, [tipClip], tipWords)));
+  assert.deepEqual(backup.tipWords, tipWords);
+  assert.deepEqual(
+    backup.clips.map((r) => [r.kind, r.char]),
+    [['tip', 't']],
+  );
+  assert.deepEqual(backup.clips[0]!.bytes, SAY_A);
+  const onDevice = [ownTipKey('a', 'right'), clipKey('tip-left', 'X')];
+  const plan = planRestore(backup, [], onDevice);
+  assert.deepEqual(plan.deleteKeys, onDevice);
+  assert.deepEqual(plan.tipWords, tipWords);
+});
+
+test("a child's file brings the OT's tip words and recordings, adding only those the device does not have", () => {
+  const backup = parseBackup(encodeBackup(childBackup(ivy, [], [], SAVED, undefined, [tipClip], tipWords)));
+  assert.equal(backup.tipWords.length, 2);
+  const plan = planRestore(backup, [leo], [ownTipKey('t', 'right'), clipKey('tip', 't')]);
+  assert.deepEqual(plan.tipWords, [tipWords[1]]);
+  assert.deepEqual(plan.clips, []);
+  assert.deepEqual(plan.deleteKeys, []);
+});
+
+test('a backup saved before tip words existed reads with none', () => {
+  const older = JSON.parse(encodeBackup(everythingBackup([leo], [], [], SAVED, undefined, clips, tipWords)));
+  delete older.tipWords;
+  const read = parseBackup(JSON.stringify(older));
+  assert.deepEqual(read.tipWords, []);
+  assert.equal(read.clips.length, 2);
+});
+
+test('damaged tip words are refused with a message for the OT', () => {
+  const file = JSON.parse(encodeBackup(everythingBackup([leo], [], [], SAVED, undefined, [], tipWords)));
+  file.tipWords[0].slot = 'middle';
+  assert.throws(() => parseBackup(JSON.stringify(file)), { message: "A stroke tip's words in this file are damaged." });
 });
 
 test('a task is done once each of its letters is traced the set number of times', () => {

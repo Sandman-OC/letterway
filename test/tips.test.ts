@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHAPES } from '../src/letters/shapes.ts';
-import { tipFor, tipPhrases } from '../src/letters/tips.ts';
+import { cleanOwnTip, ownTipKey, tipFor, tipPhrases } from '../src/letters/tips.ts';
 import { findLetter, VICTORIAN_LETTERS, type LetterVariant } from '../src/letters/victorian.ts';
 import { findWord } from '../src/letters/words.ts';
 
@@ -50,4 +50,34 @@ test('left-handers hear their crossbar from the right; joined letters start with
 
 test('words get no tip', () => {
   assert.equal(tipFor(findWord('cat')!, VARIANTS[0]!), undefined);
+});
+
+// The OT's own words for a tip (Voice recordings), from the approved plan's
+// part "let the OT reword and record each stroke tip": where she teaches a
+// letter differently, her words are shown and said instead.
+const T_BELT = { start: 'Start under the top line.', strokes: ['Down, and flick.', 'Then give it a belt, left to right.'] };
+const own = new Map([[ownTipKey('t', 'right'), T_BELT]]);
+
+test("the OT's words replace t's built-in tip, and joined t keeps its entry start with her stroke words", () => {
+  assert.deepEqual(tipPhrases(tipFor(findLetter('t')!, VARIANTS[0]!, own)!), ['Start under the top line. Down, and flick.', 'Then give it a belt, left to right.']);
+  const joined = tipFor(findLetter('t', VARIANTS[2])!, VARIANTS[2]!, own)!;
+  assert.equal(joined.start, 'Run up to the top.');
+  assert.equal(joined.strokes[1], 'Then give it a belt, left to right.');
+  // t has a left-handed formation with its own words; her right-handed words leave it alone.
+  assert.equal(tipFor(findLetter('t', VARIANTS[1])!, VARIANTS[1]!, own)!.strokes[1], 'Then cross it, from the right.');
+  // b has no left-handed formation, so one tip serves both hands.
+  const ownB = new Map([[ownTipKey('b', 'right'), { start: 'Bat first.', strokes: ['Down, then the ball.'] }]]);
+  assert.equal(tipFor(findLetter('b', VARIANTS[1])!, VARIANTS[1]!, ownB)!.start, 'Bat first.');
+});
+
+test('words for a different number of strokes than the character has are not used', () => {
+  const wrong = new Map([[ownTipKey('t', 'right'), { start: 'Start.', strokes: ['Down.'] }]]);
+  assert.equal(tipFor(findLetter('t')!, VARIANTS[0]!, wrong)!.start, 'Start a little below the top.');
+});
+
+test('her words need a start and words for every stroke after the first', () => {
+  assert.deepEqual(cleanOwnTip({ start: ' Start here. ', strokes: ['', ' Then across. '] }, 2), { start: 'Start here.', strokes: ['', 'Then across.'] });
+  assert.equal(cleanOwnTip({ start: '  ', strokes: ['Down.', 'Across.'] }, 2), null);
+  assert.equal(cleanOwnTip({ start: 'Start.', strokes: ['Down.', ' '] }, 2), null);
+  assert.equal(cleanOwnTip({ start: 'Start.', strokes: ['Down.'] }, 2), null);
 });

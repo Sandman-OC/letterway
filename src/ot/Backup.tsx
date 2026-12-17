@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { allAttempts, loadAttempts } from '../storage/attempts.ts';
 import { allPictures } from '../storage/pictures.ts';
 import { allClips } from '../storage/clips.ts';
+import { allOwnTips } from '../storage/tips.ts';
 import { restoreBackup } from '../storage/profiles.ts';
 import { allRecordings, loadWordLists } from '../storage/words.ts';
 import type { WordList } from '../words/model.ts';
@@ -37,7 +38,7 @@ export function useSendBackup() {
 }
 
 export function saveChildFile(profile: Profile) {
-  return async () => childBackup(profile, await allPictures(), await loadAttempts(profile.id), new Date(), await deviceWords(), await allClips());
+  return async () => childBackup(profile, await allPictures(), await loadAttempts(profile.id), new Date(), await deviceWords(), await allClips(), await allOwnTips());
 }
 
 async function deviceWords() {
@@ -58,6 +59,7 @@ function holds(backup: Backup, withChildren: boolean): string {
     count(backup.pictures.length, 'picture', 'pictures'),
     ...(backup.wordLists.length > 0 ? [count(backup.wordLists.length, 'word list', 'word lists')] : []),
     ...(backup.clips.length > 0 ? [count(backup.clips.length, 'voice recording', 'voice recordings')] : []),
+    ...(backup.tipWords.length > 0 ? [count(backup.tipWords.length, 'reworded stroke tip', 'reworded stroke tips')] : []),
   ];
   return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
@@ -101,7 +103,7 @@ export function BackupPage({ profiles, onRestored, onBack }: BackupPageProps) {
       <div className="ot-panel confirm" role="group" aria-label="Restore this backup">
         <p>
           This backup holds {holds(opened, true)}
-          {day(opened.savedAt)}. Restoring it <strong>replaces every child, picture, word list and recording on this device</strong>.
+          {day(opened.savedAt)}. Restoring it <strong>replaces every child, picture, word list, recording and stroke tip's words on this device</strong>.
         </p>
         <div className="row">
           <button type="button" className="danger" onClick={() => void restore(opened)}>
@@ -150,7 +152,7 @@ export function BackupPage({ profiles, onRestored, onBack }: BackupPageProps) {
             One file with every child, their tasks, settings and saved tracings, all pictures, the word lists with their recordings, and your recordings of each character. Keep it in Files or send it to yourself, so nothing is lost if
             this device's storage is cleared. The PIN is not saved in it.
           </p>
-          <button type="button" className="primary" onClick={() => void saver.make(async () => everythingBackup(profiles, await allPictures(), await allAttempts(), new Date(), await deviceWords(), await allClips()))}>
+          <button type="button" className="primary" onClick={() => void saver.make(async () => everythingBackup(profiles, await allPictures(), await allAttempts(), new Date(), await deviceWords(), await allClips(), await allOwnTips()))}>
             Save everything to a file
           </button>
           {saver.view}

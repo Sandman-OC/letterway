@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { takeNextGame, type GameInfo } from '../games/games.ts';
 import { RewardGame } from '../games/RewardGame.tsx';
 import { findCharacter } from '../letters/shapes.ts';
-import { tipFor, tipPhrases } from '../letters/tips.ts';
+import { tipFor, tipPhrases, tipRecordingSlot } from '../letters/tips.ts';
 import { STAR_COUNT, tracingRule, type Finish, type StarRecord, type StepRule } from '../play/stars.ts';
 import { GUEST, newAttemptId, type Attempt, type AttemptRecorder } from '../reports/attempt.ts';
 import type { WordDef } from '../letters/words.ts';
@@ -12,8 +12,11 @@ import { SettingsSheet } from './SettingsSheet.tsx';
 import { Mascot } from '../art/Mascot.tsx';
 import { stickerBitmaps, type StickerSet } from '../art/stickers.ts';
 import { effectFor, playEffect, roadEffectFor } from '../sound/effects.ts';
-import { sayCharacter } from '../sound/voice.ts';
-import { TipTalk, type DemoCue } from './tipTalk.ts';
+import { tipClipKind } from '../sound/clips.ts';
+import { playRecording, sayCharacter } from '../sound/voice.ts';
+import { loadClip } from '../storage/clips.ts';
+import { useOwnTips } from '../storage/tips.ts';
+import { TipTalk, type DemoCue, type PlayTipRecording } from './tipTalk.ts';
 import { ROAD_FINISH_MS } from './roadLook.ts';
 import { TraceView } from './traceView.ts';
 import { usePictureBitmaps } from './usePicture.ts';
@@ -113,7 +116,9 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   // The demo plays when a character opens, and at the start of a 5 stars run.
   const autoDemo = useRef(!fiveStars || stars.step === 0);
   const rule = tracingRule(settings, fiveStars ? step : null);
-  const tip = useMemo(() => tipFor(letter, settings), [letter, settings.form, settings.hand]);
+  // The OT's own words; the surface waits for them, so the first demo says hers.
+  const own = useOwnTips();
+  const tip = useMemo(() => tipFor(letter, settings, own ?? undefined), [letter, settings.form, settings.hand, own]);
   const tipMode = tip ? settings.strokeTips : 'off';
   // The stroke the strip marks: the demo's while it plays, else the child's.
   const [tipStroke, setTipStroke] = useState(0);
@@ -127,8 +132,18 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   /** What the demo tells as it plays: the strip's stroke, and with Say and show, the spoken tip. */
   const demoCue = (): DemoCue => {
     setTipStroke(0);
-    if (tipMode === 'say' && tip) return new TipTalk(tip, settings.sayNames ? () => sayCharacter(letter, settings) : null, setTipStroke);
+    if (tipMode === 'say' && tip) return new TipTalk(tip, settings.sayNames ? () => sayCharacter(letter, settings) : null, setTipStroke, tipRecording());
     return { strokeBegins: setTipStroke };
+  };
+  /** Her recording of this tip, where she made one for the form and hand traced. */
+  const tipRecording = (): PlayTipRecording | undefined => {
+    const slot = tipRecordingSlot(letter, settings);
+    if (!slot) return undefined;
+    const kind = tipClipKind(slot);
+    return async () => {
+      const stored = await loadClip(kind, letter.char);
+      return stored ? playRecording(kind, letter.char, stored) : null;
+    };
   };
   const playDemo = (v: TraceView) => {
     setDemo(true);
@@ -139,7 +154,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   };
 
   useEffect(() => {
-    if (!host.current || !picture) return;
+    if (!host.current || !picture || !own) return;
     // The stickers are drawn once per set; the surface waits for them rather than starting with pictures.
     if (settings.trail === 'stickers' && !stickers) return;
     const ctx = { owner: child ?? GUEST, char, settings, rule, star: fiveStars ? step + 1 : null };
@@ -184,7 +199,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       if (view.current === v) view.current = null;
       if (window.__traceView === v) window.__traceView = undefined;
     };
-  }, [picture, stickers, letter, settings, rule.pathWidth, rule.guide, char, round, child, step, look]);
+  }, [picture, stickers, own, letter, settings, rule.pathWidth, rule.guide, char, round, child, step, look]);
 
   // A whole tracing earns a game, after a moment to see the star. In 5 stars
   // mode that is the fifth star; a game after every star would bury the

@@ -3,7 +3,7 @@
 // the device's voice says a tip as the demo hand draws, and a strip under the
 // top bar shows it, phrase by phrase.
 import { expect, test, type Page } from '@playwright/test';
-import { chooseSetting, endSpeech, evidence, hushes, openCharacter, recordSpeech, spoken, traceStroke } from './helpers.ts';
+import { chooseSetting, endSpeech, evidence, goHome, hushes, openCharacter, openOtArea, recordSpeech, spoken, traceStroke } from './helpers.ts';
 
 const T_TIP = ['Start a little below the top.', 'Down, and flick.', 'Then cross it, left to right.'];
 const T_STRIP = ['1Start a little below the top. Down, and flick.', '2Then cross it, left to right.'];
@@ -140,6 +140,66 @@ test('Check the letters shows each tip, and Play says it with the strokes', asyn
   await expect.poll(() => spoken(page)).toEqual(T_TIP);
   await card.scrollIntoViewIfNeeded();
   await evidence(page, 'tip-check-t');
+});
+
+// From the approved plan's part "let the OT reword and record each stroke
+// tip": her words for a tip replace the built-in ones in the strip, on Check
+// the letters and in the device's voice, and the built-in words come back.
+const T_BELT = ['Start under the top line.', 'Down, and flick.', 'Then give it a belt, left to right.'];
+
+test("the OT rewords t's tip: the strip, Check the letters and the device's voice use hers until she goes back to the built-in words", async ({ page }) => {
+  await recordSpeech(page);
+  await page.goto('/');
+  await openOtArea(page);
+  await page.getByRole('button', { name: 'Voice recordings' }).click();
+  const row = page.getByTestId('recording-row-t');
+  await row.getByRole('group', { name: "t's tip" }).getByRole('button', { name: 'Words' }).click();
+  const form = row.getByRole('form', { name: "Words for t's tip" });
+  await expect(form.getByLabel('Stroke 2')).toHaveValue('Then cross it, left to right.');
+  await form.getByLabel('Stroke 2').fill(' ');
+  await form.getByRole('button', { name: 'Save words' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Write where to start, and words for every stroke after the first.');
+  await form.getByLabel('Start, said while the hand waits on the green dot').fill(T_BELT[0]!);
+  await form.getByLabel('Stroke 2').fill(T_BELT[2]!);
+  await evidence(page, 'tip-words-editor');
+  await form.getByRole('button', { name: 'Save words' }).click();
+  await expect(row.getByTestId('tip-words').first()).toHaveText(`${T_BELT[0]} ${T_BELT[1]}${T_BELT[2]}Your words`);
+  // The left-handed tip is its own, and keeps the built-in words.
+  await expect(row.getByTestId('tip-words').nth(1)).toHaveText('Start a little below the top. Down, and flick.Then cross it, from the right.');
+  await row.scrollIntoViewIfNeeded();
+  await evidence(page, 'tip-words-saved');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  await openCharacter(page, 't');
+  await expect(strip(page)).toHaveText([`1${T_BELT[0]} ${T_BELT[1]}`, `2${T_BELT[2]}`]);
+  await expect.poll(() => spoken(page)).toEqual(['T', ...T_BELT]);
+  await evidence(page, 'tip-own-words-strip');
+
+  await goHome(page);
+  await page.getByRole('button', { name: 'Check the letters' }).click();
+  const card = page.getByRole('article', { name: 'Check t' });
+  await expect(card.getByText('Your tip', { exact: true })).toBeVisible();
+  await expect(card.getByRole('definition').filter({ has: page.getByRole('listitem') }).getByRole('listitem')).toHaveText([
+    `${T_BELT[0]} ${T_BELT[1]}`,
+    T_BELT[2]!,
+  ]);
+  const said = (await spoken(page)).length;
+  await card.getByRole('button', { name: 'Play t' }).click();
+  await expect.poll(async () => (await spoken(page)).slice(said)).toEqual(T_BELT);
+  await card.scrollIntoViewIfNeeded();
+  await evidence(page, 'tip-own-words-check');
+  await page.getByRole('button', { name: 'Back' }).click();
+
+  await openOtArea(page);
+  await page.getByRole('button', { name: 'Voice recordings' }).click();
+  await row.getByRole('group', { name: "t's tip" }).getByRole('button', { name: 'Words' }).click();
+  await row.getByRole('button', { name: 'Use the built-in words' }).click();
+  await expect(row.getByTestId('tip-words').first()).toHaveText('Start a little below the top. Down, and flick.Then cross it, left to right.');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await openCharacter(page, 't');
+  await expect(strip(page)).toHaveText(T_STRIP);
 });
 
 test('a shape has a tip too', async ({ page }) => {

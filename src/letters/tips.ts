@@ -1,4 +1,4 @@
-import type { LetterVariant, Traceable } from './victorian.ts';
+import { hasLeftHandedForm, type LetterVariant, type Traceable } from './victorian.ts';
 
 // Stroke tips: short words for how each character is formed, one phrase per
 // stroke, said as the demo hand draws that stroke and shown in a strip on the
@@ -19,6 +19,51 @@ export interface StrokeTip {
   start: string;
   /** One entry per stroke; stroke 1's leaves out the start sentence and may be empty. */
   strokes: string[];
+  /** The OT's own words, not the built-in ones. */
+  own?: boolean;
+}
+
+/**
+ * Which of a character's tips: the right-handed one, or the left-handed one
+ * of a character with a left-handed formation. Every other character has one
+ * tip for both hands, kept as 'right'.
+ */
+export type TipSlot = 'right' | 'left';
+
+export function tipSlot(char: string, hand: LetterVariant['hand']): TipSlot {
+  return hand === 'left' && hasLeftHandedForm(char) ? 'left' : 'right';
+}
+
+/** The OT's own words for one tip, as she typed them on Voice recordings. */
+export interface OwnTip {
+  start: string;
+  strokes: string[];
+}
+
+/** The OT's words by tip, keyed by ownTipKey. */
+export type OwnTips = ReadonlyMap<string, OwnTip>;
+
+/** The storage key of the OT's words for `char`'s tip in `slot`. */
+export function ownTipKey(char: string, slot: TipSlot): string {
+  return `tipwords:${slot}:${char}`;
+}
+
+/** The character and slot a tip words key names, or null for any other key. */
+export function readOwnTipKey(key: string): { char: string; slot: TipSlot } | null {
+  const m = /^tipwords:(right|left):(.+)$/.exec(key);
+  return m ? { slot: m[1] as TipSlot, char: m[2]! } : null;
+}
+
+/**
+ * Her words as a tip can use them, or null when they cannot be: a start
+ * sentence, then words for every stroke after the first (stroke 1's may be
+ * empty, as it is for joined s), and no more or fewer strokes than `count`.
+ */
+export function cleanOwnTip(raw: { start: string; strokes: readonly string[] }, count: number): OwnTip | null {
+  const start = raw.start.trim();
+  const strokes = raw.strokes.map((s) => s.trim());
+  if (!start || strokes.length !== count || strokes.slice(1).some((s) => !s)) return null;
+  return { start, strokes };
 }
 
 const LOWER: Record<string, string> = {
@@ -151,10 +196,22 @@ export function parseTip(words: string): StrokeTip {
   return { start, strokes: [firstRest, ...rest] };
 }
 
-/** The words for `letter` in the chosen form and hand; words (letters/words.ts) have none. */
-export function tipFor(letter: Traceable, variant: LetterVariant): StrokeTip | undefined {
+/**
+ * The words for `letter` in the chosen form and hand; words (letters/words.ts)
+ * have none. Where the OT wrote her own words for its tip (`own`), hers are
+ * used. In joined writing the start sentence is still the entry stroke's
+ * words, and joined s keeps its own words, since its one stroke is not the
+ * unjoined s.
+ */
+export function tipFor(letter: Traceable, variant: LetterVariant, own?: OwnTips): StrokeTip | undefined {
   const c = letter.char;
   if (letter.kind === 'word') return undefined;
+  const mine = own?.get(ownTipKey(c, tipSlot(c, variant.hand)));
+  if (mine && mine.strokes.length === letter.strokes.length && !(variant.form === 'joined' && letter.kind === 'lower' && JOINED_WHOLE[c])) {
+    const tip: StrokeTip = { start: mine.start, strokes: [...mine.strokes], own: true };
+    if (variant.form === 'joined' && letter.kind === 'lower') tip.start = JOINED_ENTRY[c] ?? tip.start;
+    return tip;
+  }
   if (letter.kind === 'shape') return SHAPES[c] ? parseTip(SHAPES[c]) : undefined;
   const words = (variant.hand === 'left' ? LEFT_HANDED[c] : undefined) ?? LOWER[c] ?? CAPITALS[c] ?? NUMERALS[c];
   if (!words) return undefined;
@@ -162,6 +219,16 @@ export function tipFor(letter: Traceable, variant: LetterVariant): StrokeTip | u
   if (JOINED_WHOLE[c]) return parseTip(JOINED_WHOLE[c]);
   const tip = parseTip(words);
   return { ...tip, start: JOINED_ENTRY[c] ?? tip.start };
+}
+
+/**
+ * The OT's recording that plays for `letter`'s tip: the one for its slot, or
+ * none in joined writing, where her recording's start sentence would not
+ * match the entry stroke.
+ */
+export function tipRecordingSlot(letter: Traceable, variant: LetterVariant): TipSlot | null {
+  if (letter.kind === 'word' || (variant.form === 'joined' && letter.kind === 'lower')) return null;
+  return tipSlot(letter.char, variant.hand);
 }
 
 /** Each stroke's phrase as the strip shows it: stroke 1 leads with the start sentence. */
