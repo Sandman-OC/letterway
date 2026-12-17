@@ -1,11 +1,39 @@
 import { appleScene } from './scenes/apple.ts';
+import { nestScene } from './scenes/nest.ts';
+import { octopusScene } from './scenes/octopus.ts';
+import { penguinScene } from './scenes/penguin.ts';
+import { queenScene } from './scenes/queen.ts';
+import { rocketScene } from './scenes/rocket.ts';
 import type { Scene, SceneFactory } from './scenes/scene.ts';
+import { snakeScene } from './scenes/snake.ts';
 import { standInScene } from './scenes/standIn.ts';
+import { trainScene } from './scenes/train.ts';
+import { umbrellaScene } from './scenes/umbrella.ts';
+import { volcanoScene } from './scenes/volcano.ts';
+import { whaleScene } from './scenes/whale.ts';
 import { xrayScene } from './scenes/xray.ts';
+import { yoyoScene } from './scenes/yoyo.ts';
+import { zebraScene } from './scenes/zebra.ts';
 import { playSceneSound } from './sounds.ts';
 import type { SceneId } from './words.ts';
 
-const SCENES: Record<SceneId, SceneFactory> = { apple: appleScene, xray: xrayScene, 'stand-in': standInScene };
+const SCENES: Record<SceneId, SceneFactory> = {
+  apple: appleScene,
+  xray: xrayScene,
+  'stand-in': standInScene,
+  nest: nestScene,
+  octopus: octopusScene,
+  penguin: penguinScene,
+  queen: queenScene,
+  rocket: rocketScene,
+  snake: snakeScene,
+  train: trainScene,
+  umbrella: umbrellaScene,
+  volcano: volcanoScene,
+  whale: whaleScene,
+  yoyo: yoyoScene,
+  zebra: zebraScene,
+};
 
 export interface SceneViewOptions {
   scene: SceneId;

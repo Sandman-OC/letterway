@@ -45,18 +45,39 @@ test("every letter's scene word starts with that letter, lower case and capital 
   }
 });
 
-test('a and A play the apple, x and X the x-ray, and other letters the stand-in for now', () => {
+test('a and A play the apple, x and X the x-ray, and letters not yet drawn the stand-in', () => {
   assert.deepEqual(
-    ['a', 'A', 'x', 'X', 'b', 'Z'].map((c) => [c, showWord(c), sceneFor(c)]),
+    ['a', 'A', 'x', 'X', 'b'].map((c) => [c, showWord(c), sceneFor(c)]),
     [
       ['a', 'apple', 'apple'],
       ['A', 'apple', 'apple'],
       ['x', 'x-ray', 'xray'],
       ['X', 'x-ray', 'xray'],
       ['b', 'ball', 'stand-in'],
-      ['Z', 'zebra', 'stand-in'],
     ],
   );
+});
+
+// The plan's scenes for n to z: "each replaces the stand-in for its lower-case and capital letter".
+test('n to z, except x, each play their own scene, the lower case letter and its capital alike', () => {
+  const expected = [
+    ['n', 'nest'],
+    ['o', 'octopus'],
+    ['p', 'penguin'],
+    ['q', 'queen'],
+    ['r', 'rocket'],
+    ['s', 'snake'],
+    ['t', 'train'],
+    ['u', 'umbrella'],
+    ['v', 'volcano'],
+    ['w', 'whale'],
+    ['y', 'yoyo'],
+    ['z', 'zebra'],
+  ];
+  for (const [letter, scene] of expected) {
+    assert.equal(sceneFor(letter!), scene, letter);
+    assert.equal(sceneFor(letter!.toUpperCase()), scene, letter!.toUpperCase());
+  }
 });
 
 test("each child's writing games switch and round length go with them in a backup file", () => {

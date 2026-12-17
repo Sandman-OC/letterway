@@ -88,3 +88,53 @@ test("the OT sets a child's round length and can turn the writing games off", as
   await expect(page.getByRole('navigation', { name: 'Activities' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Games', exact: true })).toHaveCount(0);
 });
+
+// The plan's scenes for n to z: each acts once per finished letter, has a
+// bigger finale on the round's last letter, and replaces the stand-in for its
+// lower case letter and its capital.
+test('n to z, but x, each open their own scene, capitals too; a round of o waves the octopus three times and ends in ink', async ({ page }) => {
+  await page.goto('/');
+  await openOtArea(page);
+  await addChild(page, 'Mo');
+  await gameGroup(page, 'Letters a round').getByText('3 letters', { exact: true }).click();
+  await page.getByRole('button', { name: 'Start tracing as Mo' }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: 'Letter Show' }).click();
+
+  const scene = page.getByTestId('show-scene');
+  const scenes: [string, string][] = [
+    ['n', 'nest'],
+    ['o', 'octopus'],
+    ['p', 'penguin'],
+    ['q', 'queen'],
+    ['r', 'rocket'],
+    ['s', 'snake'],
+    ['t', 'train'],
+    ['u', 'umbrella'],
+    ['v', 'volcano'],
+    ['w', 'whale'],
+    ['y', 'yoyo'],
+    ['z', 'zebra'],
+  ];
+  for (const [letter, id] of scenes) {
+    for (const name of [`Play ${letter}`, `Play capital ${letter.toUpperCase()}`]) {
+      await page.getByRole('button', { name, exact: true }).click();
+      await expect(scene).toHaveAttribute('data-scene', id);
+      if (name.startsWith('Play capital')) await evidence(page, `show-${id}`);
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+    }
+  }
+
+  await page.getByRole('button', { name: 'Play o', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Say o is for octopus' })).toBeVisible();
+  for (let n = 1; n <= 3; n++) {
+    await traceOnce(page);
+    await expect(page.getByRole('img', { name: `${n} of 3` })).toBeVisible();
+    if (n < 3) await expect(page.getByTestId('trace-host')).toHaveAttribute('data-round', String(n));
+  }
+  await expect(scene).toHaveAttribute('data-finale', 'playing');
+  await evidence(page, 'show-octopus-finale');
+  await expect(page.getByRole('status')).toContainText('Well done', { timeout: 20_000 });
+  await expect(scene).toHaveAttribute('data-acted', '3');
+  await expect(scene).toHaveAttribute('data-finale', 'played');
+});

@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 204 unit tests and 70 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 205 unit tests and 71 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -222,6 +222,25 @@ Writing games:
   - **x** and **X**: the doctor presses a button and the x-ray screen shows the dancer's skeleton;
     with the screen off they look quite ordinary behind the glass. The last letter plays a long
     dance with sparkles and "Wow!".
+  - **n** to **z** (all but x), each with a character acting the word out, and a bigger finale:
+    - **n** nest: a bird drops a twig on the nest, which grows; at the finale three chicks peep out.
+    - **o** octopus: it waves all eight arms in turn, with bubbles; at the finale, a cloud of ink.
+    - **p** penguin: it slides on its tummy into the water while the next one waddles up; at the
+      finale a whole line of penguins slides in.
+    - **q** queen: she waves and her crown hops off, spins and sparkles; at the finale, fireworks
+      over the castle.
+    - **r** rocket: it blasts off with a child at the window and lands back on its pad; at the
+      finale it flies to the moon.
+    - **s** snake: it pops out of its basket and sways, hissing; at the finale it ties itself in a bow.
+    - **t** train: it toots off and comes back with one more carriage, each carrying the child's
+      picture for the letter; at the finale every carriage goes by.
+    - **u** umbrella: rain falls and the child opens their umbrella; at the finale, a rainbow and a
+      jump in the puddle.
+    - **v** volcano: the sleepy volcano rumbles and puffs smoke; at the finale it erupts in confetti.
+    - **w** whale: it spouts and lifts the seagull on its head; at the finale, a rainbow in the spray.
+    - **y** yo-yo: the child spins it down and back while the cat watches; at the finale, around
+      the world.
+    - **z** zebra: it kicks up its heels and a meerkat holds up a 10; at the finale its stripes wiggle.
   - Every other letter has its word (b is for ball, c is for cake and so on) and, until its own
     scene is drawn, a stand-in: the owl catches the child's picture for that letter.
 - **Sound Detective**: the app says a letter's sound (the OT's recording of the sound, else the

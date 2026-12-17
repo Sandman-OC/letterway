@@ -31,9 +31,27 @@ export const SHOW_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** The scenes drawn so far. A letter with none plays the stand-in: the owl catches the child's picture. */
-export type SceneId = 'apple' | 'xray' | 'stand-in';
+export type SceneId = 'apple' | 'xray' | 'stand-in' | NToZScene;
 
-const DRAWN: Readonly<Record<string, SceneId>> = { a: 'apple', x: 'xray' };
+/** The scenes for n to z: each is named for its letter's word. */
+type NToZScene = 'nest' | 'octopus' | 'penguin' | 'queen' | 'rocket' | 'snake' | 'train' | 'umbrella' | 'volcano' | 'whale' | 'yoyo' | 'zebra';
+
+const DRAWN: Readonly<Record<string, SceneId>> = {
+  a: 'apple',
+  x: 'xray',
+  n: 'nest',
+  o: 'octopus',
+  p: 'penguin',
+  q: 'queen',
+  r: 'rocket',
+  s: 'snake',
+  t: 'train',
+  u: 'umbrella',
+  v: 'volcano',
+  w: 'whale',
+  y: 'yoyo',
+  z: 'zebra',
+};
 
 /** True for the characters Letter Show plays: the letters a to z and A to Z. */
 export function isShowLetter(char: string): boolean {
