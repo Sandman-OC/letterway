@@ -4,6 +4,7 @@ import type { Profile } from '../ot/model.ts';
 import { sendFile } from '../ot/share.ts';
 import { DEFAULT_SETTINGS } from '../settings.ts';
 import { resolvePicture, roundPicturePng } from '../storage/pictures.ts';
+import type { WritingLines } from '../ui/writingLines.ts';
 import { layoutWorksheet, type LineSize } from './layout.ts';
 import { SheetPreview } from './SheetPreview.tsx';
 
@@ -90,6 +91,7 @@ export function WorksheetPage({ profiles, initialChild, onBack }: Props) {
   const [form, setForm] = useState<LetterForm>(first?.settings.form ?? DEFAULT_SETTINGS.form);
   const [hand, setHand] = useState<Hand>(first?.settings.hand ?? DEFAULT_SETTINGS.hand);
   const [size, setSize] = useState<LineSize>('large');
+  const [lines, setLines] = useState<WritingLines>(first?.settings.writingLines ?? DEFAULT_SETTINGS.writingLines);
   const [withPictures, setWithPictures] = useState(true);
   const [name, setName] = useState(first?.name ?? '');
   const [status, setStatus] = useState<{ text: string; retry?: File } | null>(null);
@@ -98,8 +100,8 @@ export function WorksheetPage({ profiles, initialChild, onBack }: Props) {
   // Letters stay in the app's order (a to z, A to Z, 0 to 9), whatever order they were picked in.
   const ordered = useMemo(() => VICTORIAN_LETTERS.map((l) => l.char).filter((c) => chars.includes(c)), [chars]);
   const sheet = useMemo(
-    () => layoutWorksheet({ chars: ordered, variant: { form, hand }, size, pictures: withPictures, name }),
-    [ordered, form, hand, size, withPictures, name],
+    () => layoutWorksheet({ chars: ordered, variant: { form, hand }, size, lines, pictures: withPictures, name }),
+    [ordered, form, hand, size, lines, withPictures, name],
   );
   const pictures = useSheetPictures(childId, sheet.chars, withPictures);
 
@@ -144,6 +146,7 @@ export function WorksheetPage({ profiles, initialChild, onBack }: Props) {
     setName(next?.name ?? '');
     setForm(next?.settings.form ?? DEFAULT_SETTINGS.form);
     setHand(next?.settings.hand ?? DEFAULT_SETTINGS.hand);
+    setLines(next?.settings.writingLines ?? DEFAULT_SETTINGS.writingLines);
   };
   const pages = sheet.pages.length;
 
@@ -230,6 +233,16 @@ export function WorksheetPage({ profiles, initialChild, onBack }: Props) {
               choices={[
                 { value: 'large', label: 'Large: 3 letters a page' },
                 { value: 'small', label: 'Small: 5 letters a page' },
+              ]}
+            />
+            <Choice
+              name="sheet-lines"
+              legend="Lines"
+              value={lines}
+              onChange={setLines}
+              choices={[
+                { value: 'dotted-thirds', label: 'Dotted thirds' },
+                { value: 'plain', label: 'Plain lines' },
               ]}
             />
             <Choice

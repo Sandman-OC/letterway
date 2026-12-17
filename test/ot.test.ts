@@ -29,6 +29,7 @@ const ivy: Profile = {
     form: 'joined',
     hand: 'left',
     size: 'small',
+    writingLines: 'plain',
     mode: 'five-stars',
     locked: true,
     trail: 'stickers',
@@ -153,6 +154,13 @@ test("a child's file brings the OT's recordings, adding only those the device do
     [['sound', 'a']],
   );
   assert.deepEqual(plan.deleteKeys, []);
+});
+
+// Writing lines are set per child, dotted thirds unless the OT chose plain lines.
+test('a backup saved before writing lines existed reads with dotted thirds', () => {
+  const older = JSON.parse(encodeBackup(childBackup(ivy, pictures, [], SAVED)));
+  delete older.profiles[0].settings.writingLines;
+  assert.equal(parseBackup(JSON.stringify(older)).profiles[0]!.settings.writingLines, 'dotted-thirds');
 });
 
 test('a backup saved before voice recordings existed reads with none', () => {

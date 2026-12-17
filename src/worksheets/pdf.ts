@@ -39,6 +39,7 @@ function draw(page: PDFPage, item: SheetItem, fonts: { regular: PDFFont; bold: P
         thickness: item.width,
         color: colour(item.colour),
         ...(item.dash ? { dashArray: item.dash } : {}),
+        ...(item.round ? { lineCap: LineCapStyle.Round } : {}),
       });
       return;
     case 'path':

@@ -81,6 +81,9 @@ The child tracing flow (piece 3):
 - **5 stars** mode: five tracings of the same character in a row, each harder than the last:
   wide path with the model, medium, thin, the start dot only, then nothing until a touch misses
   the start. A run left part way carries on at the next star.
+- Writing lines: **Dotted thirds** (the default), with bold solid lines at the ascender top and
+  descender bottom and round dotted lines at the body top and baseline, as Victorian schools rule
+  handwriting books; or **Plain lines**. The check screen and the reports always draw dotted thirds.
 - The rest of the tracing settings: letter size, easier key points (a wider band around each key
   point), draw only on the model (the trail lies on the model, or follows the finger), show the
   model, demo speed and saying letter names. The gear on the home and trace screens opens them.
@@ -108,9 +111,10 @@ Worksheets (piece 6), opened from **Worksheets** in the OT area or **Worksheet f
 - A4 PDF worksheets drawn from the same stroke data the children trace. Each chosen character has
   a model with green start dots, red end dots, arrows and stroke numbers, a row of dashed copies to
   trace, and a row of start dots to write from.
-- For a child, the sheet carries their name, their letter form and hand, and the picture they see
+- For a child, the sheet carries their name, their letter form, hand and writing lines, and the picture they see
   for each letter (their own, else the shared one, else a star). Pictures can be left off.
-- Unjoined or joined, right- or left-handed, and large lines (3 letters a page) or small (5).
+- Unjoined or joined, right- or left-handed, dotted thirds or plain lines, and large lines (24 mm
+  deep, 3 letters a page) or small (18 mm, 5).
 - The pages are previewed on screen. **Share or print the PDF** opens the iPad's share sheet
   (Print, Save to Files, Mail, AirDrop), and downloads the file elsewhere.
 

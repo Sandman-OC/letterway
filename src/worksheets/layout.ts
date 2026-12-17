@@ -1,6 +1,7 @@
 import { sampleStroke, type Point, type SampledStroke } from '../engine/geometry.ts';
 import { strokeMarks } from '../letters/marks.ts';
 import { findLetter, type LetterVariant } from '../letters/victorian.ts';
+import { DOTTED_THIRDS, type WritingLines } from '../ui/writingLines.ts';
 
 // A worksheet is laid out once, as plain shapes in points (1/72 inch) on an
 // A4 page with y pointing down, and then drawn twice: as the PDF that is
@@ -26,7 +27,8 @@ export const COLOURS = {
 };
 
 export type SheetItem =
-  | { kind: 'line'; from: Point; to: Point; width: number; colour: string; dash?: [number, number] }
+  /** A round line has round caps, which turn a dash of length 0 into a dot. */
+  | { kind: 'line'; from: Point; to: Point; width: number; colour: string; dash?: [number, number]; round?: boolean }
   /** A stroke's centre line, solid or dashed. */
   | { kind: 'path'; points: Point[]; width: number; colour: string; dash?: [number, number] }
   | { kind: 'dot'; centre: Point; r: number; colour: string }
@@ -41,13 +43,20 @@ export interface SheetPage {
 
 export type LineSize = 'large' | 'small';
 
-/** Points per body unit (the height of a, from the baseline to the body top). */
-export const BODY: Record<LineSize, number> = { large: 24, small: 16 };
+const MM = 72 / 25.4;
+
+/**
+ * Points per body unit (the height of a, from the baseline to the body top).
+ * The writing lines, three body units deep, are then 24 mm and 18 mm, the
+ * sizes of the dotted thirds books Victorian schools use.
+ */
+export const BODY: Record<LineSize, number> = { large: 8 * MM, small: 6 * MM };
 
 export interface WorksheetOptions {
   chars: string[];
   variant: LetterVariant;
   size: LineSize;
+  lines: WritingLines;
   pictures: boolean;
   /** The child's name, or empty for a line to write it on. */
   name: string;
@@ -96,24 +105,27 @@ const place = (originX: number, baseY: number, scale: number) => (p: Point): Poi
   y: baseY - p.y * scale,
 });
 
-/** The four writing lines from `x1` to `x2`, as the check screen draws them. */
-function writingLines(x1: number, x2: number, baseY: number, unit: number): SheetItem[] {
-  const w = Math.max(0.5, unit * 0.03);
-  const dash: [number, number] = [unit * 0.12, unit * 0.09];
-  const line = (y: number, colour: string, d?: [number, number]): SheetItem => ({
+/** The four writing lines from `x1` to `x2`, with the baseline at `baseY`. */
+function writingLines(x1: number, x2: number, baseY: number, unit: number, lines: WritingLines): SheetItem[] {
+  const line = (y: number, width: number, colour: string, d?: [number, number], round?: boolean): SheetItem => ({
     kind: 'line',
-    from: { x: x1, y },
-    to: { x: x2, y },
-    width: w,
+    from: { x: x1, y: baseY - y * unit },
+    to: { x: x2, y: baseY - y * unit },
+    width,
     colour,
     ...(d ? { dash: d } : {}),
+    ...(round ? { round } : {}),
   });
-  return [
-    line(baseY - 2 * unit, COLOURS.ruleFaint, dash),
-    line(baseY - unit, COLOURS.rule, dash),
-    line(baseY, COLOURS.rule),
-    line(baseY + unit, COLOURS.ruleFaint, dash),
-  ];
+  if (lines === 'dotted-thirds') {
+    const { boldColour, dotColour, bold, dotted, print } = DOTTED_THIRDS;
+    return [
+      ...bold.map((y) => line(y, print.boldWidth * unit, boldColour)),
+      ...dotted.map((y) => line(y, print.dotSize * unit, dotColour, [0, print.dotGap * unit], true)),
+    ];
+  }
+  const w = Math.max(0.5, unit * 0.03);
+  const dash: [number, number] = [unit * 0.12, unit * 0.09];
+  return [line(2, w, COLOURS.ruleFaint, dash), line(1, w, COLOURS.rule, dash), line(0, w, COLOURS.rule), line(-1, w, COLOURS.ruleFaint, dash)];
 }
 
 /** The model: solid strokes with the chart's start dots, end dots, arrows and stroke numbers. */
@@ -196,7 +208,7 @@ export function layoutWorksheet(options: WorksheetOptions): Worksheet {
     const fit = Math.min(blockH / 3.3, (modelRight - modelLeft - 0.6 * unit) / (ink.maxX - ink.minX + 0.5));
     const modelBase = y + blockH / 2 + 0.5 * fit;
     const modelX = (modelLeft + modelRight) / 2 - ((ink.minX + ink.maxX) / 2) * fit;
-    items.push(...writingLines(modelLeft, modelRight, modelBase, fit));
+    items.push(...writingLines(modelLeft, modelRight, modelBase, fit, options.lines));
     items.push(...model(ink, modelX, modelBase, fit));
     if (options.pictures) {
       items.push({ kind: 'picture', char, centre: { x: MARGIN + pictureSize / 2, y: y + blockH / 2 }, size: pictureSize });
@@ -208,7 +220,7 @@ export function layoutWorksheet(options: WorksheetOptions): Worksheet {
     const copies = Math.max(1, Math.floor((rowsRight - rowsLeft - lead + COPY_GAP * unit) / pitch));
     for (let row = 0; row < 2; row++) {
       const baseY = y + row * rowH + 0.3 * unit + 2 * unit;
-      items.push(...writingLines(rowsLeft, rowsRight, baseY, unit));
+      items.push(...writingLines(rowsLeft, rowsRight, baseY, unit, options.lines));
       for (let i = 0; i < copies; i++) {
         const originX = rowsLeft + lead + i * pitch - ink.minX * unit;
         if (row === 0 || i === 0) items.push(...dashedCopy(ink, originX, baseY, unit));

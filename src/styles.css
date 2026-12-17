@@ -742,20 +742,6 @@ button.link {
   border-radius: 10px;
 }
 
-.rule {
-  stroke: #9ec5ea;
-  stroke-width: 0.025;
-}
-
-.rule-dashed {
-  stroke-dasharray: 0.08 0.06;
-}
-
-.rule-faint {
-  stroke: #d4e4f4;
-  stroke-dasharray: 0.08 0.06;
-}
-
 .figure-stroke {
   fill: none;
   stroke: var(--ink);

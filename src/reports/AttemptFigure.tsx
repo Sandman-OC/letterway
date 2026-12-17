@@ -3,6 +3,7 @@ import { sampleStroke } from '../engine/geometry.ts';
 import { HALF_WIDTH } from '../engine/tracer.ts';
 import { findCharacter } from '../letters/shapes.ts';
 import { lineColour, linePoints, replayLength, replayLines, type Attempt, type PenLine } from './attempt.ts';
+import { FigureRules } from '../ui/FigureRules.tsx';
 
 /** How far beyond the letter, in body units, a figure reaches to show stray touches. */
 const REACH = 3;
@@ -33,10 +34,7 @@ export function AttemptFigure({ attempt, lines, until = Infinity, label }: { att
   const band = 2 * HALF_WIDTH[attempt.pathWidth];
   return (
     <svg className="attempt-figure" viewBox={`${minX} ${-top} ${width} ${top - bottom}`} role="img" aria-label={label}>
-      <line x1={minX} x2={minX + width} y1={-2} y2={-2} className="rule rule-faint" />
-      <line x1={minX} x2={minX + width} y1={-1} y2={-1} className="rule rule-dashed" />
-      <line x1={minX} x2={minX + width} y1={0} y2={0} className="rule" />
-      <line x1={minX} x2={minX + width} y1={1} y2={1} className="rule rule-faint" />
+      <FigureRules x={minX} width={width} />
       {strokes.map((s, i) => (
         <polyline key={`band-${i}`} points={s.points.map((p) => `${p.x},${-p.y}`).join(' ')} className="attempt-band" strokeWidth={band} />
       ))}

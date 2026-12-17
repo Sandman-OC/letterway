@@ -7,6 +7,7 @@ import type { Guide } from '../play/stars.ts';
 import { AttemptRecorder } from '../reports/attempt.ts';
 import type { LetterSize, Settings } from '../settings.ts';
 import { drawDemoHand } from './demoHand.ts';
+import { DOTTED_THIRDS } from './writingLines.ts';
 
 export interface TraceViewOptions {
   letter: Traceable;
@@ -223,6 +224,11 @@ export class TraceView {
     return out.map((q) => ({ x: q.x + r.left, y: q.y + r.top }));
   }
 
+  /** The page y of the writing line at height `y` in body units, for end-to-end tests to read the lines. */
+  clientLineY(y: number): number {
+    return this.toScreen({ x: 0, y }).y + this.tip.getBoundingClientRect().top;
+  }
+
   private toScreen(p: Point): Point {
     return { x: this.ox + p.x * this.scale, y: this.oy - p.y * this.scale };
   }
@@ -413,10 +419,18 @@ export class TraceView {
       ctx.lineWidth = width;
       ctx.stroke();
     };
-    guide(2, COLORS.guideFaint, [10, 8], 2);
-    guide(1, COLORS.guide, [10, 8], 2);
-    guide(0, COLORS.guide, [], 3);
-    guide(-1, COLORS.guideFaint, [10, 8], 2);
+    if (this.opts.settings.writingLines === 'dotted-thirds') {
+      const { boldColour, dotColour, bold, dotted, screen } = DOTTED_THIRDS;
+      for (const y of bold) guide(y, boldColour, [], screen.boldWidth * this.scale);
+      ctx.lineCap = 'round';
+      for (const y of dotted) guide(y, dotColour, [0, screen.dotGap * this.scale], screen.dotSize * this.scale);
+      ctx.lineCap = 'butt';
+    } else {
+      guide(2, COLORS.guideFaint, [10, 8], 2);
+      guide(1, COLORS.guide, [10, 8], 2);
+      guide(0, COLORS.guide, [], 3);
+      guide(-1, COLORS.guideFaint, [10, 8], 2);
+    }
     ctx.setLineDash([]);
     if (this.opts.freeDraw) return;
 

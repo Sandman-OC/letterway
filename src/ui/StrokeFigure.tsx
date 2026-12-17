@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Point, SampledStroke } from '../engine/geometry.ts';
 import { strokeMarks } from '../letters/marks.ts';
 import { playPlan, pointsUpTo } from './strokePlay.ts';
+import { FigureRules } from './FigureRules.tsx';
 
 /**
  * A character as the guide's charts draw it: the strokes on writing lines,
@@ -45,10 +46,7 @@ export function StrokeFigure(props: { strokes: SampledStroke[]; joined?: boolean
   const dotR = 0.075;
   return (
     <svg className="stroke-figure" viewBox={`${minX} -2.25 ${width} 3.5`} role="img" aria-label={label}>
-      <line x1={minX} x2={minX + width} y1={-2} y2={-2} className="rule rule-faint" />
-      <line x1={minX} x2={minX + width} y1={-1} y2={-1} className="rule rule-dashed" />
-      <line x1={minX} x2={minX + width} y1={0} y2={0} className="rule" />
-      <line x1={minX} x2={minX + width} y1={1} y2={1} className="rule rule-faint" />
+      <FigureRules x={minX} width={width} />
       {strokes.map((s, i) => (
         <polyline
           key={`ink-${i}`}

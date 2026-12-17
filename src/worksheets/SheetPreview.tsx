@@ -16,6 +16,7 @@ function Item({ item, pictures }: { item: SheetItem; pictures: Map<string, strin
           stroke={item.colour}
           strokeWidth={item.width}
           strokeDasharray={item.dash?.join(' ')}
+          strokeLinecap={item.round ? 'round' : undefined}
         />
       );
     case 'path':

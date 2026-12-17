@@ -26,7 +26,7 @@ const VARIANTS: LetterVariant[] = [
 const A4 = { width: (210 / 25.4) * 72, height: (297 / 25.4) * 72 };
 
 function sheetFor(char: string, variant: LetterVariant = VARIANTS[0]!) {
-  return layoutWorksheet({ chars: [char], variant, size: 'large', pictures: true, name: '' });
+  return layoutWorksheet({ chars: [char], variant, size: 'large', lines: 'dotted-thirds', pictures: true, name: '' });
 }
 
 /** The items of the first block's model: everything left of the writing rows, bar the writing lines. */
@@ -104,8 +104,8 @@ test('every stroke longer than a dot carries an arrow on the model', () => {
 
 test('everything on every page stays inside the margins of an A4 page', () => {
   for (const size of ['large', 'small'] as const) {
-    for (const variant of VARIANTS) {
-      const sheet = layoutWorksheet({ chars: ALL, variant, size, pictures: true, name: 'Ivy' });
+    for (const [variant, lines] of VARIANTS.flatMap((v) => (['dotted-thirds', 'plain'] as const).map((l) => [v, l] as const))) {
+      const sheet = layoutWorksheet({ chars: ALL, variant, size, lines, pictures: true, name: 'Ivy' });
       for (const page of sheet.pages) {
         for (const item of page.items) {
           const points =
@@ -119,7 +119,7 @@ test('everything on every page stays inside the margins of an A4 page', () => {
                     ? [item.centre]
                     : [item.at];
           for (const p of points) {
-            const where = `${size} ${variant.form} ${variant.hand} ${item.kind} at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}`;
+            const where = `${size} ${lines} ${variant.form} ${variant.hand} ${item.kind} at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}`;
             assert.ok(p.x >= MARGIN - 1 && p.x <= A4.width - MARGIN + 1, where);
             assert.ok(p.y >= MARGIN - 1 && p.y <= A4.height - MARGIN + 1, where);
           }
@@ -132,15 +132,49 @@ test('everything on every page stays inside the margins of an A4 page', () => {
 test('large lines fit three letters a page and small lines five, in the order given', () => {
   const chars = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
   const variant = VARIANTS[0]!;
-  assert.equal(layoutWorksheet({ chars, variant, size: 'large', pictures: true, name: '' }).pages.length, 3);
-  assert.equal(layoutWorksheet({ chars, variant, size: 'small', pictures: true, name: '' }).pages.length, 2);
-  const sheet = layoutWorksheet({ chars: ['b', '?', 'a'], variant, size: 'large', pictures: false, name: '' });
+  assert.equal(layoutWorksheet({ chars, variant, size: 'large', lines: 'dotted-thirds', pictures: true, name: '' }).pages.length, 3);
+  assert.equal(layoutWorksheet({ chars, variant, size: 'small', lines: 'dotted-thirds', pictures: true, name: '' }).pages.length, 2);
+  const sheet = layoutWorksheet({ chars: ['b', '?', 'a'], variant, size: 'large', lines: 'dotted-thirds', pictures: false, name: '' });
   assert.deepEqual(sheet.chars, ['b', 'a'], 'characters this build lacks are left out');
   assert.equal(sheet.pages[0]!.items.filter((i) => i.kind === 'picture').length, 0, 'no pictures when they are off');
 });
 
+// Dotted thirds, as asked: "two bold lines at the top and bottom and within
+// those lines, dotted horizontal lines around each third". The weights are the
+// ones approved on the preview: bold 0.4 mm, dots 0.4 mm every 1.4 mm on a
+// large sheet, and lines 24 mm deep on a large sheet and 18 mm on a small one.
+test('dotted thirds rows have bold lines top and bottom, round dots between, 24 mm and 18 mm deep', () => {
+  const mm = (pt: number) => (pt / 72) * 25.4;
+  for (const [size, depth, scale] of [['large', 24, 1], ['small', 18, 0.75]] as const) {
+    const sheet = layoutWorksheet({ chars: ['g'], variant: VARIANTS[0]!, size, lines: 'dotted-thirds', pictures: false, name: '' });
+    const rowLines = sheet.pages[0]!.items.filter((i): i is Extract<SheetItem, { kind: 'line' }> => i.kind === 'line' && i.to.x > A4.width - MARGIN - 1);
+    assert.equal(rowLines.length, 8, `${size}: two rows of four lines`);
+    const row = rowLines.slice(0, 4).sort((a, b) => a.from.y - b.from.y);
+    const [top, bodyTop, base, bottom] = row;
+    assert.ok(Math.abs(mm(bottom!.from.y - top!.from.y) - depth) < 0.01, `${size}: ${mm(bottom!.from.y - top!.from.y)} mm deep`);
+    // Each third is a third of the depth.
+    for (let k = 1; k < 4; k++) assert.ok(Math.abs(mm(row[k]!.from.y - row[k - 1]!.from.y) - depth / 3) < 0.01);
+    for (const bold of [top!, bottom!]) {
+      assert.equal(bold.colour, '#5b8fc7');
+      assert.equal(bold.dash, undefined, 'bold lines are solid');
+      assert.ok(Math.abs(mm(bold.width) - 0.4 * scale) < 0.01, `${size} bold ${mm(bold.width)} mm`);
+    }
+    for (const dots of [bodyTop!, base!]) {
+      assert.equal(dots.colour, '#8fb8e3');
+      assert.equal(dots.round, true, 'round caps make each zero-length dash a dot');
+      assert.equal(dots.dash![0], 0);
+      assert.ok(Math.abs(mm(dots.dash![1]) - 1.4 * scale) < 0.01, `${size} dots every ${mm(dots.dash![1])} mm`);
+      assert.ok(Math.abs(mm(dots.width) - 0.4 * scale) < 0.01, `${size} dot ${mm(dots.width)} mm`);
+    }
+  }
+  // Plain lines keep the earlier look: dashed lines with a solid baseline, and no dots.
+  const plain = layoutWorksheet({ chars: ['g'], variant: VARIANTS[0]!, size: 'large', lines: 'plain', pictures: false, name: '' });
+  const plainLines = plain.pages[0]!.items.filter((i): i is Extract<SheetItem, { kind: 'line' }> => i.kind === 'line');
+  assert.ok(plainLines.length > 0 && plainLines.every((l) => !l.round && l.colour !== '#5b8fc7'));
+});
+
 test("the PDF is A4, one page per sheet page, with the child's picture, whatever script the name is in", async () => {
-  const sheet = layoutWorksheet({ chars: ['a', 'b', 't', 'A'], variant: VARIANTS[0]!, size: 'large', pictures: true, name: 'Zoë 李' });
+  const sheet = layoutWorksheet({ chars: ['a', 'b', 't', 'A'], variant: VARIANTS[0]!, size: 'large', lines: 'dotted-thirds', pictures: true, name: 'Zoë 李' });
   const apple = new Uint8Array(readFileSync(join(root, 'e2e', 'fixtures', 'apple.png')));
   const bytes = await worksheetPdf(sheet, new Map([['a', apple]]), 'Handwriting practice');
   const doc = await PDFDocument.load(bytes);

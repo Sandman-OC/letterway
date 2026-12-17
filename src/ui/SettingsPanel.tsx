@@ -3,6 +3,7 @@ import type { Hand, LetterForm } from '../letters/victorian.ts';
 import { STICKER_SETS, type StickerSet } from '../art/stickers.ts';
 import type { DemoSpeed, LetterSize, PlayMode, Settings, Spoken, TrailKind } from '../settings.ts';
 import type { HandTone } from './demoHand.ts';
+import type { WritingLines } from './writingLines.ts';
 
 interface Choice<T extends string> {
   value: T;
@@ -46,6 +47,11 @@ const SIZES: Choice<LetterSize>[] = [
   { value: 'big', label: 'Big' },
   { value: 'medium', label: 'Medium' },
   { value: 'small', label: 'Small' },
+];
+
+const LINES: Choice<WritingLines>[] = [
+  { value: 'dotted-thirds', label: 'Dotted thirds' },
+  { value: 'plain', label: 'Plain lines' },
 ];
 
 const SPEEDS: Choice<DemoSpeed>[] = [
@@ -123,6 +129,7 @@ export function SettingsPanel({ settings, onChange, showLock = false }: PanelPro
     <section className="settings" aria-label="Tracing settings">
       <Group name="mode" legend="Mode" choices={MODES} value={settings.mode} onChange={set('mode')} />
       <Group name="size" legend="Letter size" choices={SIZES} value={settings.size} onChange={set('size')} />
+      <Group name="writingLines" legend="Writing lines" choices={LINES} value={settings.writingLines} onChange={set('writingLines')} />
       <Group name="pathWidth" legend="Path width" choices={WIDTHS} value={settings.pathWidth} onChange={set('pathWidth')} />
       <Group name="offPath" legend="Going off the path" choices={OFF_PATH} value={settings.offPath} onChange={set('offPath')} />
       <Group name="trail" legend="Trail" choices={TRAILS} value={settings.trail} onChange={set('trail')} />

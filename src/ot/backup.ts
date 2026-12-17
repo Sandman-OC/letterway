@@ -158,6 +158,7 @@ function readSettings(raw: unknown): Settings {
     form: pick(s.form, ['unjoined', 'joined'], DEFAULT_SETTINGS.form),
     hand: pick(s.hand, ['right', 'left'], DEFAULT_SETTINGS.hand),
     size: pick(s.size, ['big', 'medium', 'small'], DEFAULT_SETTINGS.size),
+    writingLines: pick(s.writingLines, ['dotted-thirds', 'plain'], DEFAULT_SETTINGS.writingLines),
     easyKeys: flag(s.easyKeys, DEFAULT_SETTINGS.easyKeys),
     drawOnModel: flag(s.drawOnModel, DEFAULT_SETTINGS.drawOnModel),
     showModel: flag(s.showModel, DEFAULT_SETTINGS.showModel),

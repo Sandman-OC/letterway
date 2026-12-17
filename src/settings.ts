@@ -2,6 +2,7 @@ import type { OffPathRule, PathWidth } from './engine/tracer.ts';
 import type { StickerSet } from './art/stickers.ts';
 import type { Hand, LetterForm } from './letters/victorian.ts';
 import type { HandTone } from './ui/demoHand.ts';
+import type { WritingLines } from './ui/writingLines.ts';
 
 export type TrailKind = 'pictures' | 'stickers' | 'pencil';
 /** What the voice says as a character opens: its name, or its sound (from the OT's recordings). */
@@ -24,6 +25,8 @@ export interface Settings {
   form: LetterForm;
   hand: Hand;
   size: LetterSize;
+  /** The lines the letter sits on: dotted thirds, or the plain lines. */
+  writingLines: WritingLines;
   /** Corners and the end dot accept a looser line. */
   easyKeys: boolean;
   /** The trail is laid on the model's centre line; off, it follows the finger. */
@@ -55,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   form: 'unjoined',
   hand: 'right',
   size: 'big',
+  writingLines: 'dotted-thirds',
   easyKeys: false,
   drawOnModel: true,
   showModel: true,
