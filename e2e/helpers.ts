@@ -211,27 +211,68 @@ export async function baseColour(page: Page, p: Point): Promise<number[]> {
 
 /**
  * Replaces the device's voice with a recorder, before the app loads: what the
- * app asks it to say collects in `window.__spoken`.
+ * app asks it to say collects in `window.__spoken`. Each utterance ends a
+ * moment after it starts, as a real voice's would, or with `manual`, only
+ * when endSpeech is called. Cancelling counts in `window.__hushed` and
+ * interrupts what is waiting, as browsers do.
  */
-export async function recordSpeech(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+export async function recordSpeech(page: Page, manual = false): Promise<void> {
+  await page.addInitScript((manual) => {
     const spoken: string[] = [];
-    Object.assign(window, { __spoken: spoken });
+    interface Utterance {
+      text: string;
+      onend: (() => void) | null;
+      onerror: (() => void) | null;
+    }
+    const waiting: Utterance[] = [];
+    const finish = (u: Utterance, how: 'onend' | 'onerror') => {
+      const i = waiting.indexOf(u);
+      if (i < 0) return;
+      waiting.splice(i, 1);
+      u[how]?.();
+    };
+    const voice = {
+      hushed: 0,
+      speak: (u: Utterance) => {
+        spoken.push(u.text);
+        waiting.push(u);
+        if (!manual) setTimeout(() => finish(u, 'onend'), 100);
+      },
+      cancel: () => {
+        voice.hushed++;
+        for (const u of [...waiting]) finish(u, 'onerror');
+      },
+      getVoices: () => [],
+    };
+    Object.assign(window, {
+      __spoken: spoken,
+      __endSpeech: () => waiting[0] && finish(waiting[0], 'onend'),
+      __hushes: () => voice.hushed,
+    });
     class Utterance {
       text: string;
       lang = '';
       rate = 1;
       voice: unknown = null;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
       constructor(text: string) {
         this.text = text;
       }
     }
     Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utterance, configurable: true });
-    Object.defineProperty(window, 'speechSynthesis', {
-      value: { speak: (u: Utterance) => spoken.push(u.text), cancel: () => undefined, getVoices: () => [] },
-      configurable: true,
-    });
-  });
+    Object.defineProperty(window, 'speechSynthesis', { value: voice, configurable: true });
+  }, manual);
+}
+
+/** Ends the utterance the device's voice is saying, when recordSpeech was asked to wait for it. */
+export async function endSpeech(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as { __endSpeech: () => void }).__endSpeech());
+}
+
+/** How often the app has cut the device's voice off. */
+export function hushes(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { __hushes: () => number }).__hushes());
 }
 
 export function spoken(page: Page): Promise<string[]> {

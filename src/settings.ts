@@ -10,6 +10,8 @@ export type Spoken = 'name' | 'sound';
 /** How much of the tracing area the letter fills. */
 export type LetterSize = 'big' | 'medium' | 'small';
 export type DemoSpeed = 'slow' | 'normal' | 'fast';
+/** Each character's stroke tip (letters/tips.ts): said with the demo and shown in a strip, shown only, or neither. */
+export type StrokeTips = 'say' | 'show' | 'off';
 /** Normal tracing, or "5 stars": five tracings in a row, each harder (see play/fiveStars.ts). */
 export type PlayMode = 'normal' | 'five-stars';
 /** How long a reward game lasts, in seconds; null plays until the child taps All done. */
@@ -41,6 +43,7 @@ export interface Settings {
   /** The device's voice says each character's name when it opens. */
   sayNames: boolean;
   spoken: Spoken;
+  strokeTips: StrokeTips;
   /** Short sounds for starting, finishing a stroke and finishing a character. */
   effects: boolean;
   /** A low sound when the finger leaves the path. */
@@ -72,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   handTone: 'light',
   sayNames: true,
   spoken: 'name',
+  strokeTips: 'say',
   effects: true,
   offPathSound: true,
   mode: 'normal',

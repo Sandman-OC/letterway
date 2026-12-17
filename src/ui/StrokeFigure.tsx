@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import type { Point, SampledStroke } from '../engine/geometry.ts';
 import { strokeMarks } from '../letters/marks.ts';
-import { playPlan, pointsUpTo } from './strokePlay.ts';
+import type { StrokeTip } from '../letters/tips.ts';
+import { CueClock, playPlan, pointsUpTo } from './strokePlay.ts';
+import { TipTalk } from './tipTalk.ts';
 import { FigureRules } from './FigureRules.tsx';
 
 /**
@@ -13,9 +15,12 @@ import { FigureRules } from './FigureRules.tsx';
  * from its start up to the pen point. An SVG dash animation is not used: Apple's
  * WebKit (Core Graphics) restarts the dash every 256 segments, so a long stroke
  * grows from several places at once (WebKit bug 258897).
+ *
+ * With a `tip`, playing also says it: its start sentence before stroke 1, then
+ * each stroke's words as it is drawn, each stroke waiting for the words before.
  */
-export function StrokeFigure(props: { strokes: SampledStroke[]; joined?: boolean[]; play: number; label: string }) {
-  const { strokes, joined, play, label } = props;
+export function StrokeFigure(props: { strokes: SampledStroke[]; joined?: boolean[]; play: number; label: string; tip?: StrokeTip }) {
+  const { strokes, joined, play, label, tip } = props;
   const lines = useRef<(SVGPolylineElement | null)[]>([]);
   const xs = strokes.flatMap((s) => s.points.map((p) => p.x));
   const minX = Math.min(...xs) - 0.45;
@@ -25,22 +30,27 @@ export function StrokeFigure(props: { strokes: SampledStroke[]; joined?: boolean
     if (play === 0) return;
     const plan = playPlan(strokes, joined);
     const els = strokes.map((_, i) => lines.current[i]);
-    const begun = performance.now();
+    const talk = tip ? new TipTalk(tip, null) : null;
+    const clock = new CueClock([...plan.starts, plan.end], talk);
+    let last = performance.now();
     let frame = 0;
     const draw = (now: number) => {
-      const elapsed = now - begun;
+      const elapsed = clock.advance(now - last);
+      last = now;
       strokes.forEach((s, i) => {
         const along = Math.min(1, Math.max(0, (elapsed - plan.starts[i]!) / plan.durations[i]!)) * s.length;
         els[i]?.setAttribute('points', pointsAttr(pointsUpTo(s, along)));
       });
-      if (elapsed < plan.end) frame = requestAnimationFrame(draw);
+      if (!clock.passed) frame = requestAnimationFrame(draw);
+      else talk?.stop();
     };
-    draw(begun);
+    draw(last);
     return () => {
       cancelAnimationFrame(frame);
+      talk?.stop();
       strokes.forEach((s, i) => els[i]?.setAttribute('points', pointsAttr(s.points)));
     };
-  }, [play, strokes, joined]);
+  }, [play, strokes, joined, tip]);
 
   const marks = strokeMarks(strokes);
   const dotR = 0.075;

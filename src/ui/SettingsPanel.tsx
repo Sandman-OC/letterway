@@ -1,7 +1,7 @@
 import type { OffPathRule, PathWidth } from '../engine/tracer.ts';
 import type { Hand, LetterForm } from '../letters/victorian.ts';
 import { STICKER_SETS, type StickerSet } from '../art/stickers.ts';
-import type { DemoSpeed, LetterSize, PlayMode, Settings, Spoken, TrailKind } from '../settings.ts';
+import type { DemoSpeed, LetterSize, PlayMode, Settings, Spoken, StrokeTips, TrailKind } from '../settings.ts';
 import type { HandTone } from './demoHand.ts';
 import type { WritingLines } from './writingLines.ts';
 
@@ -73,6 +73,12 @@ const SPOKEN: Choice<Spoken>[] = [
   { value: 'sound', label: 'Its sound' },
 ];
 
+const TIPS: Choice<StrokeTips>[] = [
+  { value: 'say', label: 'Say and show' },
+  { value: 'show', label: 'Show only' },
+  { value: 'off', label: 'Off' },
+];
+
 const STICKERS: Choice<StickerSet>[] = STICKER_SETS;
 
 type Switch = 'on' | 'off';
@@ -141,6 +147,7 @@ export function SettingsPanel({ settings, onChange, showLock = false }: PanelPro
       <Group name="handTone" legend="Demo hand" choices={TONES} value={settings.handTone} onChange={set('handTone')} />
       <Group name="sayNames" legend="Say letter names" choices={ON_OFF} {...toggle('sayNames')} />
       {settings.sayNames && <Group name="spoken" legend="Say" choices={SPOKEN} value={settings.spoken} onChange={set('spoken')} />}
+      <Group name="strokeTips" legend="Stroke tips" choices={TIPS} value={settings.strokeTips} onChange={set('strokeTips')} />
       <Group name="effects" legend="Sound effects" choices={ON_OFF} {...toggle('effects')} />
       <Group name="offPathSound" legend="Sound when going off the path" choices={ON_OFF} {...toggle('offPathSound')} />
       <Group name="form" legend="Letter form" choices={FORMS} value={settings.form} onChange={set('form')} />

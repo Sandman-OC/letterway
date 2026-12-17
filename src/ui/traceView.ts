@@ -7,6 +7,8 @@ import type { Guide } from '../play/stars.ts';
 import { AttemptRecorder } from '../reports/attempt.ts';
 import type { LetterSize, Settings } from '../settings.ts';
 import { drawDemoHand } from './demoHand.ts';
+import { CueClock } from './strokePlay.ts';
+import type { DemoCue } from './tipTalk.ts';
 import { DOTTED_THIRDS } from './writingLines.ts';
 
 export interface TraceViewOptions {
@@ -96,7 +98,11 @@ export class TraceView {
   private trailDirty = true;
   private oldestPending: number | null = null;
 
-  private demoStart: number | null = null;
+  /** When the demo last drew, or null when no demo is playing. */
+  private demoLast: number | null = null;
+  /** The demo's own clock, in seconds; it stands still while the demo waits for its cue. */
+  private demoClock = new CueClock([], null);
+  private demoCue: DemoCue | null = null;
   private demoDone: (() => void) | null = null;
   /** With the model hidden, a touch that misses the start shows the start dot. */
   private hint = false;
@@ -136,8 +142,10 @@ export class TraceView {
   }
 
   destroy(): void {
-    this.demoStart = null;
+    this.demoLast = null;
     this.demoDone = null;
+    this.demoCue?.stop?.();
+    this.demoCue = null;
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
     this.base.remove();
@@ -170,28 +178,41 @@ export class TraceView {
     return this.scale;
   }
 
+  /** The stroke the child is on, or would start next. */
+  get strokeIndex(): number {
+    return Math.min(this.tracer.strokeIndex, this.tracer.strokes.length - 1);
+  }
+
   /** The pen lines and counts of the tracing on this surface so far. */
   get attempt(): AttemptRecorder {
     return this.recorder;
   }
 
   get demoPlaying(): boolean {
-    return this.demoStart !== null;
+    return this.demoLast !== null;
   }
 
   /**
    * The demo: a hand draws each stroke in order from its start dot, at the
    * chosen demo speed. A touch on the surface stops it so the child can start.
+   * `cue` hears each stroke begin, and can hold the hand on a stroke's start
+   * dot (or before it finishes) until it is ready, as a spoken tip does.
    */
-  playDemo(onDone?: () => void): void {
-    this.demoStart = performance.now();
+  playDemo(onDone?: () => void, cue?: DemoCue): void {
+    this.demoCue?.stop?.();
+    this.demoLast = performance.now();
+    this.demoClock = new CueClock(this.demoMarks(), cue ?? null);
+    this.demoCue = cue ?? null;
     this.demoDone = onDone ?? null;
     this.schedule();
   }
 
   stopDemo(): void {
-    if (this.demoStart === null) return;
-    this.demoStart = null;
+    if (this.demoLast === null) return;
+    this.demoLast = null;
+    const cue = this.demoCue;
+    this.demoCue = null;
+    cue?.stop?.();
     const done = this.demoDone;
     this.demoDone = null;
     this.schedule();
@@ -616,7 +637,12 @@ export class TraceView {
   private drawTip(): void {
     const ctx = this.tipCtx;
     this.begin(ctx);
-    if (this.demoStart !== null) this.drawDemo(ctx, (performance.now() - this.demoStart) / 1000);
+    if (this.demoLast !== null) {
+      const now = performance.now();
+      const seconds = this.demoClock.advance((now - this.demoLast) / 1000);
+      this.demoLast = now;
+      this.drawDemo(ctx, seconds);
+    }
     const pencilTip = this.opts.freeDraw || (this.opts.settings.trail === 'pencil' && !this.onModel);
     if (pencilTip && this.predicted && this.active !== null) {
       const line = this.opts.freeDraw
@@ -642,7 +668,21 @@ export class TraceView {
     }
   }
 
-  /** The demo `seconds` after it began: the strokes drawn so far, and the hand at the pen point. */
+  /** When each demo stroke begins, then when the last one ends, in seconds (see drawDemo). */
+  private demoMarks(): number[] {
+    const speed = DEMO_SPEED[this.opts.settings.demoSpeed];
+    const marks: number[] = [];
+    let t = 0;
+    for (const [i, s] of this.tracer.strokes.entries()) {
+      if (!this.tracer.joined[i]) t += DEMO_PAUSE;
+      marks.push(t);
+      t += s.length / speed;
+    }
+    marks.push(t);
+    return marks;
+  }
+
+  /** The demo `seconds` into its own clock: the strokes drawn so far, and the hand at the pen point. */
   private drawDemo(ctx: CanvasRenderingContext2D, seconds: number): void {
     const speed = DEMO_SPEED[this.opts.settings.demoSpeed];
     const strokes = this.tracer.strokes;

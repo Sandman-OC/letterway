@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { takeNextGame, type GameInfo } from '../games/games.ts';
 import { RewardGame } from '../games/RewardGame.tsx';
 import { findCharacter } from '../letters/shapes.ts';
+import { tipFor, tipPhrases } from '../letters/tips.ts';
 import { STAR_COUNT, tracingRule, type Finish, type StarRecord, type StepRule } from '../play/stars.ts';
 import { GUEST, newAttemptId, type Attempt, type AttemptRecorder } from '../reports/attempt.ts';
 import type { WordDef } from '../letters/words.ts';
@@ -12,6 +13,7 @@ import { Mascot } from '../art/Mascot.tsx';
 import { stickerBitmaps, type StickerSet } from '../art/stickers.ts';
 import { effectFor, playEffect } from '../sound/effects.ts';
 import { sayCharacter } from '../sound/voice.ts';
+import { TipTalk, type DemoCue } from './tipTalk.ts';
 import { TraceView } from './traceView.ts';
 import { usePictureBitmaps } from './usePicture.ts';
 import { sayWord } from '../words/audio.ts';
@@ -105,11 +107,30 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   // The demo plays when a character opens, and at the start of a 5 stars run.
   const autoDemo = useRef(!fiveStars || stars.step === 0);
   const rule = tracingRule(settings, fiveStars ? step : null);
+  const tip = useMemo(() => tipFor(letter, settings), [letter, settings.form, settings.hand]);
+  const tipMode = tip ? settings.strokeTips : 'off';
+  // The stroke the strip marks: the demo's while it plays, else the child's.
+  const [tipStroke, setTipStroke] = useState(0);
 
-  // Said once as the character opens; the name button says it again.
+  // Said once as the character opens; the name button says it again. A
+  // spoken tip says the name itself, ahead of its words, as the demo starts.
   useEffect(() => {
-    if (settings.sayNames) sayIt();
+    if (settings.sayNames && !(tipMode === 'say' && autoDemo.current)) sayIt();
   }, [char]);
+
+  /** What the demo tells as it plays: the strip's stroke, and with Say and show, the spoken tip. */
+  const demoCue = (): DemoCue => {
+    setTipStroke(0);
+    if (tipMode === 'say' && tip) return new TipTalk(tip, settings.sayNames ? () => sayCharacter(letter, settings) : null, setTipStroke);
+    return { strokeBegins: setTipStroke };
+  };
+  const playDemo = (v: TraceView) => {
+    setDemo(true);
+    v.playDemo(() => {
+      setDemo(false);
+      setTipStroke(v.strokeIndex);
+    }, demoCue());
+  };
 
   useEffect(() => {
     if (!host.current || !picture) return;
@@ -125,6 +146,8 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       strokePictures: word?.strokeLetters.map((c) => picture.bitmaps.get(c)!),
       stickers: stickers ?? undefined,
       onEvent: (e) => {
+        if (e.type === 'started' || e.type === 'resumed') setTipStroke(e.stroke);
+        else if (e.type === 'stroke-done') setTipStroke(Math.min(e.stroke + 1, letter.strokes.length - 1));
         const effect = effectFor(e, settings);
         if (effect) playEffect(effect);
         if (e.type !== 'letter-done') return;
@@ -136,10 +159,10 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
     });
     view.current = v;
     window.__traceView = v;
+    setTipStroke(0);
     if (autoDemo.current) {
       autoDemo.current = false;
-      setDemo(true);
-      v.playDemo(() => setDemo(false));
+      playDemo(v);
     }
     return () => {
       // A surface replaced mid-demo (a setting changed, or React's development
@@ -163,8 +186,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   }, [done]);
 
   const showMe = () => {
-    setDemo(true);
-    view.current?.playDemo(() => setDemo(false));
+    if (view.current) playDemo(view.current);
   };
   const again = () => {
     setDone(null);
@@ -174,6 +196,8 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   };
 
   const earned = done?.star ?? step;
+  // At stars 4 and 5 the child works from memory, so the words are not shown; Show me still says them.
+  const phrases = tip && tipMode !== 'off' && !(fiveStars && step >= 3) ? tipPhrases(tip) : null;
   return (
     <div className="trace-screen">
       <header className="bar">
@@ -200,6 +224,7 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
           ⚙
         </button>
       </header>
+      {phrases && <TipStrip phrases={phrases} current={tipStroke} />}
       <div
         className="trace-host"
         ref={host}
@@ -238,6 +263,34 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       {game && <RewardGame game={game} letter={letter} pictureChars={pictureChars} child={child} time={settings.gameTime} onClose={() => setGame(null)} />}
       {sheet && <SettingsSheet settings={settings} onChange={onSettings} onClose={() => setSheet(false)} />}
     </div>
+  );
+}
+
+/**
+ * The stroke tip under the top bar: a phrase per stroke, numbered when there
+ * are two or more, the current one bold with a green number. The current
+ * phrase is also read out politely to a screen reader as it changes.
+ */
+function TipStrip({ phrases, current }: { phrases: string[]; current: number }) {
+  const numbered = phrases.length > 1;
+  return (
+    <section className="tip-strip" aria-label="Stroke tips" data-testid="tip-strip">
+      <ol>
+        {phrases.map((p, i) => (
+          <li key={i} className={i === current ? 'tip tip-now' : 'tip'} aria-current={i === current ? 'step' : undefined}>
+            {numbered && (
+              <span className="tip-number" aria-hidden="true">
+                {i + 1}
+              </span>
+            )}
+            {p}
+          </li>
+        ))}
+      </ol>
+      <p className="visually-hidden" aria-live="polite">
+        {phrases[current]}
+      </p>
+    </section>
   );
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import factsDocument from '../../docs/victoria-letters.md?raw';
 import { sampleStroke } from '../engine/geometry.ts';
 import { factsFor, parseFacts, parseJoins, type JoinRow } from '../letters/facts.ts';
+import { tipFor, tipPhrases } from '../letters/tips.ts';
 import { findWord } from '../letters/words.ts';
 import {
   findLetter,
@@ -111,7 +112,8 @@ export function CheckScreen({ initial, onBack }: { initial: LetterVariant; onBac
       <main className="check-body no-print">
         <p className="check-intro">
           Each character is drawn from the stroke data the children trace. Play it, compare it with the guide&apos;s
-          words beside it, and tick it when it matches how you teach it. Only lower case has a joined form; capitals
+          words beside it, and tick it when it matches how you teach it. Play also says its stroke tip, the words a
+          child hears and sees as the demo hand draws each stroke. Only lower case has a joined form; capitals
           and numerals are the same in every form. In the joined form, Joins shows each kind of join between two
           letters on an example pair; its tick covers every pair joined that way.
         </p>
@@ -151,6 +153,7 @@ export function CheckScreen({ initial, onBack }: { initial: LetterVariant; onBac
 
 function FactsList({ letter, variant }: { letter: CharacterDef; variant: LetterVariant }) {
   const rows = factsFor(FACTS, letter.char, letter.kind, variant);
+  const tip = tipFor(letter, variant);
   return (
     <dl className="facts">
       <dt>Strokes</dt>
@@ -163,6 +166,20 @@ function FactsList({ letter, variant }: { letter: CharacterDef; variant: LetterV
             <dd key={`${r}-${f.heading}-d`}>{f.text}</dd>,
           ]),
       )}
+      {tip && [
+        <dt key="tip-t">Tip</dt>,
+        <dd key="tip-d">
+          {tip.strokes.length === 1 ? (
+            tipPhrases(tip)[0]
+          ) : (
+            <ol className="tip-list">
+              {tipPhrases(tip).map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ol>
+          )}
+        </dd>,
+      ]}
     </dl>
   );
 }
@@ -171,11 +188,12 @@ function CheckCard(props: { letter: CharacterDef; variant: LetterVariant; ticked
   const { letter, variant, ticked, onToggle } = props;
   const strokes = useMemo(() => letter.strokes.map(sampleStroke), [letter]);
   const joined = useMemo(() => letter.strokes.map((s) => s.joined === true), [letter]);
+  const tip = useMemo(() => tipFor(letter, variant), [letter, variant]);
   const [play, setPlay] = useState(0);
   return (
     <article className={ticked ? 'check-card check-card-ticked' : 'check-card'} aria-label={`Check ${letter.name}`}>
       <div className="check-figure">
-        <StrokeFigure strokes={strokes} joined={joined} play={play} label={`${letter.name}, with its start and end dots`} />
+        <StrokeFigure strokes={strokes} joined={joined} play={play} tip={tip} label={`${letter.name}, with its start and end dots`} />
         <button type="button" onClick={() => setPlay((n) => n + 1)}>
           Play {letter.name}
         </button>

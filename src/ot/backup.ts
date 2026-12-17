@@ -166,6 +166,7 @@ function readSettings(raw: unknown): Settings {
     handTone: pick(s.handTone, ['light', 'medium', 'tan', 'brown', 'dark'], DEFAULT_SETTINGS.handTone),
     sayNames: flag(s.sayNames, DEFAULT_SETTINGS.sayNames),
     spoken: pick(s.spoken, ['name', 'sound'], DEFAULT_SETTINGS.spoken),
+    strokeTips: pick(s.strokeTips, ['say', 'show', 'off'], DEFAULT_SETTINGS.strokeTips),
     effects: flag(s.effects, DEFAULT_SETTINGS.effects),
     offPathSound: flag(s.offPathSound, DEFAULT_SETTINGS.offPathSound),
     mode: pick(s.mode, ['normal', 'five-stars'], DEFAULT_SETTINGS.mode),

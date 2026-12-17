@@ -200,6 +200,53 @@ button,
   gap: 8px;
 }
 
+.tip-strip {
+  border-bottom: 2px solid var(--line);
+  background: #fff;
+  padding: 8px 16px;
+}
+
+.tip-strip ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+}
+
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+
+.tip-now {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.tip-number {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  background: #ebe8f3;
+  color: var(--muted);
+}
+
+.tip-now .tip-number {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 .trace-host {
   position: relative;
   flex: 1;
@@ -727,6 +774,11 @@ button.link {
 
 .facts dd {
   margin: 0;
+}
+
+.tip-list {
+  margin: 0;
+  padding-left: 1.3em;
 }
 
 .check-tick {

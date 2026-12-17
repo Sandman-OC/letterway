@@ -35,19 +35,23 @@ export function unlockOnTouch(): void {
 
 let playing: AudioBufferSourceNode | null = null;
 
-/** Plays a decoded clip, cutting off the clip played before it. */
-export function playClip(buffer: AudioBuffer): void {
+/** Plays a decoded clip, cutting off the clip played before it; resolves when it ends or is cut off. */
+export function playClip(buffer: AudioBuffer): Promise<void> {
   const c = audioContext();
-  if (!c) return;
+  if (!c) return Promise.resolve();
   stopClip();
   const source = c.createBufferSource();
   source.buffer = buffer;
   source.connect(c.destination);
-  source.onended = () => {
-    if (playing === source) playing = null;
-  };
+  const ended = new Promise<void>((resolve) => {
+    source.onended = () => {
+      if (playing === source) playing = null;
+      resolve();
+    };
+  });
   playing = source;
   source.start();
+  return ended;
 }
 
 export function stopClip(): void {

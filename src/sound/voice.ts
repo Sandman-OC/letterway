@@ -1,7 +1,7 @@
 import type { Traceable } from '../letters/victorian.ts';
 import type { Settings } from '../settings.ts';
 import { loadClip, type StoredClip } from '../storage/clips.ts';
-import { say, spokenName } from '../ui/speech.ts';
+import { hush, speak, spokenName } from '../ui/speech.ts';
 import { announce, audioContext, playClip, stopClip } from './audio.ts';
 import { chooseClip, clipKey, type ClipKind } from './clips.ts';
 
@@ -12,13 +12,11 @@ export function forgetClip(kind: ClipKind, char: string): void {
   decoded.delete(clipKey(kind, char));
 }
 
-/** Plays a kept recording; false where it cannot play, so the caller can fall back to the device's voice. */
-export async function playRecording(kind: ClipKind, char: string, stored: StoredClip): Promise<boolean> {
-  return (await startRecording(kind, char, stored)) !== null;
-}
-
-/** Plays a kept recording and gives how long it lasts, in seconds; null where it cannot play. */
-async function startRecording(kind: ClipKind, char: string, stored: StoredClip): Promise<number | null> {
+/**
+ * Plays a kept recording, with a promise of its end; null where it cannot
+ * play, so the caller can fall back to the device's voice.
+ */
+export async function playRecording(kind: ClipKind, char: string, stored: StoredClip): Promise<{ ended: Promise<void> } | null> {
   const c = audioContext();
   if (!c || c.state !== 'running') return null;
   const key = clipKey(kind, char);
@@ -32,10 +30,10 @@ async function startRecording(kind: ClipKind, char: string, stored: StoredClip):
     }
     decoded.set(key, buffer);
   }
-  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
-  playClip(buffer);
+  hush();
+  const ended = playClip(buffer);
   announce({ kind: 'recording', key, seconds: Math.round(buffer.duration * 100) / 100 });
-  return buffer.duration;
+  return { ended };
 }
 
 let latest = 0;
@@ -45,7 +43,8 @@ let latest = 0;
  * recording when there is one for what Say asks, else the device's voice
  * saying its name (see chooseClip). `then` is said after it by the device's
  * voice, as Letter Show says "a is for apple": the recording of a, then "is
- * for apple".
+ * for apple". Resolves once all of it has been said, or at once when a newer
+ * call takes over.
  */
 export async function sayCharacter(c: Traceable, settings: Pick<Settings, 'spoken'>, then?: string): Promise<void> {
   const call = ++latest;
@@ -60,11 +59,21 @@ export async function sayCharacter(c: Traceable, settings: Pick<Settings, 'spoke
   if (sound) recorded.add('sound');
   const pick = chooseClip(settings.spoken, recorded);
   if (pick !== 'device') {
-    const seconds = await startRecording(pick, c.char, pick === 'name' ? name! : sound!);
-    if (seconds !== null) {
-      if (then) setTimeout(() => call === latest && say(then), seconds * 1000);
+    const playing = await playRecording(pick, c.char, pick === 'name' ? name! : sound!);
+    if (playing) {
+      await playing.ended;
+      if (then && call === latest) await speak(then);
       return;
     }
   }
-  if (call === latest) say(then ? `${spokenName(c)} ${then}` : spokenName(c));
+  if (call !== latest) return;
+  hush();
+  return speak(then ? `${spokenName(c)} ${then}` : spokenName(c));
+}
+
+/** Cuts off the name or sound being said, including one still being looked up. */
+export function hushCharacter(): void {
+  latest++;
+  stopClip();
+  hush();
 }

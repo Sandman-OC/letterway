@@ -31,6 +31,8 @@ test("the OT records a's name and sound; a plays that recording as it opens, b w
   await recordSpeech(page);
   await recordSounds(page);
   await page.goto('/');
+  // Names alone: with stroke tips said too, the device's voice would say a's tip after its recording.
+  await chooseSetting(page, 'Stroke tips', 'Show only');
   await openOtArea(page);
   await page.getByRole('button', { name: 'Voice recordings' }).click();
   await recordClip(page, 'a', 'Name');
@@ -87,7 +89,8 @@ test("a backup file brings the OT's recording to another device, where a plays i
   await page.getByRole('button', { name: 'Close' }).click();
   await openCharacter(page, 'a');
   await expect.poll(() => sounds(page)).toEqual([{ kind: 'recording', key: 'recording:name:a', seconds: 1.16 }]);
-  expect(await spoken(page)).toEqual([]);
+  // The device's voice goes on to say a's stroke tip, but never its name.
+  expect(await spoken(page)).not.toContain('A');
 });
 
 test('effects play as a stroke starts, as it reaches its end dot and as the letter finishes; the switch turns them off', async ({ page }) => {

@@ -40,18 +40,24 @@ test('home has four activities and the Games tile; a letter opens by saying its 
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'playing');
   // Lower-case letters are spoken as their capital, which voices read as the letter's name.
   // The name is said once the app has looked for the OT's own recording of it, so it is waited for.
-  await expect.poll(() => spoken(page)).toEqual(['A']);
+  // Its stroke tip follows, as the demo hand draws (tips.spec.ts).
+  const A = ['A', "Start at one o'clock.", 'Back round like c, up, down, and flick.'];
+  await expect.poll(() => spoken(page)).toEqual(A);
   await page.waitForTimeout(1500);
   await evidence(page, 'a-demo');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'stopped', { timeout: 10_000 });
   await page.getByRole('button', { name: 'Say a' }).click();
-  await expect.poll(() => spoken(page)).toEqual(['A', 'A']);
+  await expect.poll(() => spoken(page)).toEqual([...A, 'A']);
   await page.getByRole('button', { name: 'Show me' }).click();
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'playing');
 
   await page.getByRole('button', { name: 'Back' }).click();
   await openCharacter(page, 'capital E');
-  await expect.poll(() => spoken(page)).toEqual(['A', 'A', 'capital E']);
+  const fromE = async () => {
+    const said = await spoken(page);
+    return said.slice(said.indexOf('capital E'), said.indexOf('capital E') + 2);
+  };
+  await expect.poll(fromE).toEqual(['capital E', 'Start at the top.']);
 });
 
 test('names stay quiet when the OT turns them off', async ({ page }) => {
@@ -60,7 +66,8 @@ test('names stay quiet when the OT turns them off', async ({ page }) => {
   await chooseSetting(page, 'Say letter names', 'Off');
   await openCharacter(page, 'b');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'playing');
-  expect(await spoken(page)).toEqual([]);
+  // The stroke tip is still said, without the name ahead of it.
+  await expect.poll(() => spoken(page)).toEqual(['Start at the top.', 'Down the bat, round the ball, and out along the top.']);
 });
 
 test('a touch stops the demo; finishing earns a star, the picker shows it, and Next opens the following letter', async ({ page }) => {

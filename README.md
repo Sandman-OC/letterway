@@ -179,6 +179,20 @@ Art, voice and sound (piece 8):
   effects** and **Sound when going off the path** switch them off. Sounds start after the first
   touch, as iPadOS asks.
 
+Stroke tips:
+
+- Every letter, numeral and pre-writing shape has a short tip in words, one phrase per stroke:
+  where to start, which way to go, and a picture word on letters children mix up ("Down the
+  bat, round the ball" for b, "Drum first, at one o'clock" for d). Left-handed formations and
+  the joined form have their own words; word lists have none.
+- As the demo plays, the name is said, then the start sentence while the hand waits on the
+  green dot, then each stroke's words as the hand draws it. The hand waits for the words, and a
+  touch stops both.
+- A strip under the trace screen's top bar shows the phrases, the current one in bold. It
+  follows the demo, then the stroke the child is on. In 5 stars mode it hides at stars 4 and 5.
+- **Stroke tips** in the tracing settings: Say and show (the default), Show only, or Off.
+- **Check the letters** shows each tip beside the guide's words, and Play says it with the strokes.
+
 Reward games (piece 7):
 
 - After a finished tracing (in 5 stars mode, after the fifth star), a short game plays with the
