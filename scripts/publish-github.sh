@@ -93,8 +93,9 @@ git -C "$work" fetch -q --no-tags "$root" "$commit:refs/heads/main"
 
 new=$(git -C "$work" rev-list --count "$LOCAL_BASE..main")
 step "Rewriting the $new commits after $LOCAL_BASE in $ref onto $PUBLIC_BASE as $name <$email>"
-# Every email that authored or committed the history being published: none of
-# them may appear anywhere in what goes out, unless it is the publishing one.
+# Every email that authored or committed REF's whole local history, including
+# the commits before LOCAL_BASE that never go out: none of them may appear
+# anywhere in what goes out, unless it is the publishing one.
 mapfile -t local_emails < <(git log --format='%ae%n%ce' "$commit" | sort -u | grep -vxF "$email" || true)
 if (( new == 0 )); then
   git -C "$work" update-ref refs/heads/main "$PUBLIC_BASE"
@@ -153,12 +154,14 @@ patterns=$work/.patterns
   # Every SQLite database starts with this header, so a copy of a real one is
   # caught whatever it is named. The bracket keeps this line from matching itself.
   echo 'SQLite[ ]format 3'
-  # Real tailnet names are tail plus six hex digits; the docs use placeholders.
+  # Real tailnet names are tail plus six hex digits.
   echo 'tail[0-9a-f]{6}\.ts\.net'
   for e in "${local_emails[@]}"; do printf '%s\n' "$e" | sed 's/[][\.*^$+?(){}|]/\\&/g'; done
-  grep -vE '^[[:space:]]*(#|$)' "$deny" || true
+  # A deny file saved with Windows line endings would leave a carriage return
+  # on every pattern, and none of them would ever match.
+  tr -d '\r' <"$deny" | grep -vE '^[[:space:]]*(#|$)' || true
 } >"$patterns"
-echo "  patterns: $(grep -c . "$patterns") ($(( ${#local_emails[@]} )) local emails, $(grep -cvE '^[[:space:]]*(#|$)' "$deny" || true) from $deny)"
+echo "  patterns: $(grep -c . "$patterns") ($(( ${#local_emails[@]} )) local emails, $(tr -d '\r' <"$deny" | grep -cvE '^[[:space:]]*(#|$)' || true) from $deny)"
 
 # grep exits 1 for no match and 2 for an error; an error must stop the publish,
 # never read as a clean result. Binary files are searched too, but only for text
