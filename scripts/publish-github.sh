@@ -157,8 +157,8 @@ patterns=$work/.patterns
   # Real tailnet names are tail plus six hex digits.
   echo 'tail[0-9a-f]{6}\.ts\.net'
   for e in "${local_emails[@]}"; do printf '%s\n' "$e" | sed 's/[][\.*^$+?(){}|]/\\&/g'; done
-  # A deny file saved with Windows line endings would leave a carriage return
-  # on every pattern, and none of them would ever match.
+  # Carriage returns are dropped so a deny file saved with Windows line endings
+  # works whichever grep reads it.
   tr -d '\r' <"$deny" | grep -vE '^[[:space:]]*(#|$)' || true
 } >"$patterns"
 echo "  patterns: $(grep -c . "$patterns") ($(( ${#local_emails[@]} )) local emails, $(tr -d '\r' <"$deny" | grep -cvE '^[[:space:]]*(#|$)' || true) from $deny)"
