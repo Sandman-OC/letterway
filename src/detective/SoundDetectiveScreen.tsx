@@ -168,9 +168,6 @@ export function SoundDetectiveScreen({ settings, child, taskLetters, starsOf, on
         <button type="button" onClick={onBack}>
           Back
         </button>
-        <button type="button" className="name-button" onClick={sayIt} aria-label="Hear the sound again">
-          <span aria-hidden="true">🔊</span> Hear it
-        </button>
         <span className="round-dots" role="img" aria-label={round.length === null ? `${round.done} found` : label} data-testid="round">
           {round.length === null ? (
             <span className="round-dot round-dot-on" aria-hidden="true" />
@@ -206,7 +203,7 @@ export function SoundDetectiveScreen({ settings, child, taskLetters, starsOf, on
           data-scene={sceneFor(puzzle.target)}
         />
       ) : (
-        <DetectiveClue />
+        <DetectiveClue onHear={sayIt} />
       )}
       {picked === null ? (
         <section className="detective-cards" aria-label="Which letter makes this sound?" data-target={puzzle.target} data-hint={hint ? 'shown' : undefined}>
@@ -247,23 +244,32 @@ export function SoundDetectiveScreen({ settings, child, taskLetters, starsOf, on
   );
 }
 
-/** What the scene's place shows while the child listens: a magnifying glass over a sound, with no hint of the letter. */
-function DetectiveClue() {
+/**
+ * What the scene's place shows while the child listens: a magnifying glass over
+ * a sound, with no hint of the letter. The whole of it is the Hear it button,
+ * in the middle of the screen where a child looks.
+ */
+function DetectiveClue({ onHear }: { onHear: () => void }) {
   return (
-    <svg className="show-scene detective-clue" viewBox="0 0 1000 330" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Listen, then find the letter" data-testid="detective-clue">
-      <rect x="-1500" y="-1000" width="4000" height="2330" fill="#eef6ff" />
-      <g fill="none" stroke="#7fb3e6" strokeWidth="10" strokeLinecap="round">
-        <path d="M300 120 q30 45 0 90" />
-        <path d="M335 95 q55 70 0 140" />
-        <path d="M370 70 q80 95 0 190" />
-      </g>
-      <path d="M200 135 h40 l45 -40 v140 l-45 -40 h-40 z" fill="#4a90d9" />
-      <circle cx="600" cy="150" r="85" fill="#fff" stroke="#8a5a2b" strokeWidth="18" />
-      <circle cx="600" cy="150" r="60" fill="#dff0ff" />
-      <path d="M660 210 l90 90" stroke="#8a5a2b" strokeWidth="30" strokeLinecap="round" />
-      <text x="600" y="178" textAnchor="middle" fontSize="80" fontWeight="800" fill="#4a90d9" fontFamily="system-ui,-apple-system,'Segoe UI',sans-serif">
-        ?
-      </text>
-    </svg>
+    <button type="button" className="show-scene detective-clue" onClick={onHear} aria-label="Hear the sound again" data-testid="detective-clue">
+      <svg viewBox="0 0 1000 330" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <rect x="-1500" y="-1000" width="4000" height="2330" fill="#eef6ff" />
+        <g fill="none" stroke="#7fb3e6" strokeWidth="10" strokeLinecap="round">
+          <path d="M300 120 q30 45 0 90" />
+          <path d="M335 95 q55 70 0 140" />
+          <path d="M370 70 q80 95 0 190" />
+        </g>
+        <path d="M200 135 h40 l45 -40 v140 l-45 -40 h-40 z" fill="#4a90d9" />
+        <circle cx="600" cy="150" r="85" fill="#fff" stroke="#8a5a2b" strokeWidth="18" />
+        <circle cx="600" cy="150" r="60" fill="#dff0ff" />
+        <path d="M660 210 l90 90" stroke="#8a5a2b" strokeWidth="30" strokeLinecap="round" />
+        <text x="600" y="178" textAnchor="middle" fontSize="80" fontWeight="800" fill="#4a90d9" fontFamily="system-ui,-apple-system,'Segoe UI',sans-serif">
+          ?
+        </text>
+      </svg>
+      <span className="detective-hear" aria-hidden="true">
+        🔊 Hear it
+      </span>
+    </button>
   );
 }

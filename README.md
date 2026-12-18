@@ -276,8 +276,9 @@ Writing games:
   letter's name) and shows three cards: the letter and two that look like it, such as b, d and p,
   or m, n and h. The child taps a card and traces that letter. The right letter plays one action
   of its Letter Show scene and the next sound comes; after a wrong letter the sound plays again
-  and the right card shows its green start dot. **Hear it** plays the sound again. The sounds come
-  from the child's task letters when they have a task, else from a to z.
+  and the right card shows its green start dot. **Hear it**, the speaker and magnifying glass in
+  the middle of the screen, plays the sound again. The sounds come from the child's task letters
+  when they have a task, else from a to z.
 - Each tracing uses the child's own tracing settings (in 5 stars mode each repeat is the next
   star step), is saved for the OT's report and ticks the child's task like any tracing. Scenes are
   drawn in code, and their sounds are made with Web Audio and follow **Sound effects**.
