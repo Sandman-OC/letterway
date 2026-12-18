@@ -20,17 +20,31 @@ export function unlockAudio(): void {
   if (c && c.state !== 'running') void c.resume().catch(() => undefined);
 }
 
-/** Listens for the first touches anywhere, so sounds can play once the child has touched the screen. */
+/**
+ * Listens for the first touches anywhere, so sounds and the device's voice can
+ * play once the child has touched the screen.
+ *
+ * Safari on iPhone and iPad drops speechSynthesis.speak() until one speak()
+ * is made while the page handles a touch, click or key; the app's own speech
+ * comes after an IndexedDB read, which has lost the touch. So the first touch
+ * says an empty utterance at once, which lifts that rule for the visit.
+ * Resuming the context from a touch's pointerdown alone may not count as the
+ * touch Safari asks for, so it is tried again on touchend and click.
+ */
 export function unlockOnTouch(): void {
-  const unlock = () => {
+  const events = ['pointerdown', 'touchend', 'click', 'keydown'] as const;
+  let spoke = false;
+  const unlock = (e: Event) => {
     unlockAudio();
-    if (audioContext()?.state === 'running') {
-      window.removeEventListener('pointerdown', unlock, true);
-      window.removeEventListener('keydown', unlock, true);
+    if (!spoke && e.type !== 'pointerdown' && typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined') {
+      speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+      spoke = true;
+    }
+    if (audioContext()?.state === 'running' && spoke) {
+      for (const type of events) window.removeEventListener(type, unlock, true);
     }
   };
-  window.addEventListener('pointerdown', unlock, true);
-  window.addEventListener('keydown', unlock, true);
+  for (const type of events) window.addEventListener(type, unlock, true);
 }
 
 let playing: AudioBufferSourceNode | null = null;

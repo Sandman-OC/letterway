@@ -219,7 +219,8 @@ export async function baseColour(page: Page, p: Point): Promise<number[]> {
  * app asks it to say collects in `window.__spoken`. Each utterance ends a
  * moment after it starts, as a real voice's would, or with `manual`, only
  * when endSpeech is called. Cancelling counts in `window.__hushed` and
- * interrupts what is waiting, as browsers do.
+ * interrupts what is waiting, as browsers do. As on an iPad, nothing is said
+ * until the page has spoken once inside a touch, click or key.
  */
 export async function recordSpeech(page: Page, manual = false): Promise<void> {
   await page.addInitScript((manual) => {
@@ -236,9 +237,24 @@ export async function recordSpeech(page: Page, manual = false): Promise<void> {
       waiting.splice(i, 1);
       u[how]?.();
     };
+    // Safari on iPhone and iPad drops speak() without a word or an event until
+    // one speak() is made while the page handles a touch, click or key
+    // (WebKit's SpeechSynthesis.cpp, RequireUserGestureForSpeechStart). The
+    // stand-in counts only a call made inside that event's own dispatch, which
+    // WebKit allows too, so a page that speaks here speaks on the iPad.
+    const gestures = new Set(['click', 'touchend', 'touchstart', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'keydown', 'keyup']);
+    let unlocked = false;
     const voice = {
       hushed: 0,
       speak: (u: Utterance) => {
+        const now = window.event;
+        if (!unlocked && !(now?.isTrusted && gestures.has(now.type))) return;
+        unlocked = true;
+        // An empty utterance says nothing; it ends at once, as a real voice's does.
+        if (u.text === '') {
+          setTimeout(() => u.onend?.(), 0);
+          return;
+        }
         spoken.push(u.text);
         waiting.push(u);
         if (!manual) setTimeout(() => finish(u, 'onend'), 100);
