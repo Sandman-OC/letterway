@@ -324,6 +324,7 @@ npm run test:e2e     # builds, then runs the journeys in WebKit at an iPad's siz
                      # voice and sound journeys run in Chromium, as Playwright's
                      # WebKit on Windows has no audio and cannot record sound
 npm run icons        # redraws the app icons from the mascot in src/art/mascot.ts
+scripts/publish-github.sh  # copies main to github.com/Sandman-OC/letterway (--dry-run to check only)
 ```
 
 ## Putting a new version online
