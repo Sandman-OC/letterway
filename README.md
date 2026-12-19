@@ -175,7 +175,8 @@ Art, voice and sound (piece 8):
 - The demo hand holds a pencil on the stroke, in a skin tone chosen under **Demo hand**.
 - **Voice recordings** in the OT area: the OT records their own voice saying each character's name,
   and each letter's sound. A recording plays in place of the device's voice. **Say** in the tracing
-  settings chooses a letter's name or its sound; a letter with no sound recorded says its name.
+  settings chooses a letter's name, or its name then its sound ("a", a short pause, "ah"), wherever
+  a letter is said; a letter with no sound recorded says its name alone. Sound Detective says the sound alone.
   Recordings stay on the device and travel in backup files and children's files (a child's file
   adds only the recordings the other device lacks). Recording needs the app opened from an `https://` address (or this computer).
 - Sound effects made with Web Audio: a pop as a stroke starts, a chime at each end dot, a rising

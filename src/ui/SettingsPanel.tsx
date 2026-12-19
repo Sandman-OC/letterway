@@ -70,7 +70,7 @@ const TONES: Choice<HandTone>[] = [
 
 const SPOKEN: Choice<Spoken>[] = [
   { value: 'name', label: 'Its name' },
-  { value: 'sound', label: 'Its sound' },
+  { value: 'sound', label: 'Its name, then its sound' },
 ];
 
 const TIPS: Choice<StrokeTips>[] = [

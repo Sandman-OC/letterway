@@ -5,7 +5,7 @@ import type { HandTone } from './ui/demoHand.ts';
 import type { WritingLines } from './ui/writingLines.ts';
 
 export type TrailKind = 'pictures' | 'stickers' | 'pencil';
-/** What the voice says as a character opens: its name, or its sound (from the OT's recordings). */
+/** What the voice says as a character opens: its name, or its name then its sound (from the OT's recordings). 'sound' keeps its saved value. */
 export type Spoken = 'name' | 'sound';
 /** How much of the tracing area the letter fills. */
 export type LetterSize = 'big' | 'medium' | 'small';

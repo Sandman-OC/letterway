@@ -186,7 +186,7 @@ export async function openCharacter(page: Page, name: string): Promise<void> {
 export async function chooseSetting(page: Page, legend: string, option: string): Promise<void> {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('dialog', { name: 'Tracing settings' }).getByRole('group', { name: legend, exact: true }).getByText(option, { exact: true }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
 }
 
 /** The alpha of one layer's pixel under page point `p`: 0 where nothing is drawn. */
@@ -321,11 +321,20 @@ export async function layerPixelsNear(page: Page, layer: 'trail' | 'tip', rgb: [
 export async function recordSounds(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const heard: unknown[] = [];
-    Object.assign(window, { __sounds: heard });
-    window.addEventListener('app-sound', (e) => heard.push((e as CustomEvent).detail));
+    const times: number[] = [];
+    Object.assign(window, { __sounds: heard, __soundTimes: times });
+    window.addEventListener('app-sound', (e) => {
+      heard.push((e as CustomEvent).detail);
+      times.push(performance.now());
+    });
   });
 }
 
 export function sounds(page: Page): Promise<({ kind: 'effect'; effect: string } | { kind: 'recording'; key: string; seconds: number })[]> {
   return page.evaluate(() => (window as unknown as { __sounds: never[] }).__sounds);
+}
+
+/** When each sound in sounds() started, in ms of the page's clock. */
+export function soundTimes(page: Page): Promise<number[]> {
+  return page.evaluate(() => (window as unknown as { __soundTimes: number[] }).__soundTimes);
 }

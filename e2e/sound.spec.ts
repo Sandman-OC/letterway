@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { chooseSetting, drag, evidence, openCharacter, openOtArea, recordSounds, recordSpeech, sounds, spoken, strokePath, traceOnce, traceStroke } from './helpers.ts';
+import { chooseSetting, drag, evidence, openCharacter, openOtArea, recordSounds, recordSpeech, sounds, soundTimes, spoken, strokePath, traceOnce, traceStroke } from './helpers.ts';
 
 async function traceA(page: Page): Promise<void> {
   await traceStroke(page, 0, 0.55);
@@ -49,11 +49,20 @@ test("the OT records a's name and sound; a plays that recording as it opens, b w
   await openCharacter(page, 'b');
   await expect.poll(() => spoken(page)).toEqual(['b.']);
 
-  await chooseSetting(page, 'Say', 'Its sound');
+  // Asked for: "say the letter, and then the sound (e.g A is Ay - Ah)".
+  await chooseSetting(page, 'Say', 'Its name, then its sound');
   await page.getByRole('button', { name: 'Back' }).click();
   await openCharacter(page, 'a');
-  await expect.poll(() => recordings(page)).toEqual(['recording:name:a', 'recording:name:a', 'recording:sound:a']);
-  // b has no sound recorded; the device's voice says its name instead.
+  await expect.poll(() => recordings(page)).toEqual(['recording:name:a', 'recording:name:a', 'recording:name:a', 'recording:sound:a']);
+  // The sound starts once the name has ended and the approved 0.4 s pause has
+  // passed. The name's length is announced rounded to hundredths and the audio
+  // clock runs apart from the page's, so the gap is read to within 50 ms.
+  const name = (await sounds(page)).at(-2);
+  const [nameAt, soundAt] = (await soundTimes(page)).slice(-2);
+  const gap = soundAt! - nameAt! - (name?.kind === 'recording' ? name.seconds * 1000 : NaN);
+  expect(gap).toBeGreaterThan(350);
+  expect(gap).toBeLessThan(1000);
+  // b has no sound recorded; the device's voice says its name alone.
   await page.getByRole('button', { name: 'Back' }).click();
   await openCharacter(page, 'b');
   await expect.poll(() => spoken(page)).toEqual(['b.', 'b.']);
@@ -161,6 +170,26 @@ test("Letter Show says the OT's recording of a, then 'is for apple'; its scene s
   expect(await effects(page)).toEqual(['start', 'stroke', 'finish', 'scene-whoosh', 'scene-crunch']);
 });
 
+// Asked for: say the letter, then its sound; Letter Show says "a, ah, is for apple".
+test("with Say set to its name then its sound, Letter Show plays a's name, its sound, then 'is for apple'", async ({ page }) => {
+  await recordSpeech(page);
+  await recordSounds(page);
+  await page.goto('/');
+  await openOtArea(page);
+  await page.getByRole('button', { name: 'Voice recordings' }).click();
+  await recordClip(page, 'a', 'Name');
+  await recordClip(page, 'a', 'Sound');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await chooseSetting(page, 'Say', 'Its name, then its sound');
+
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: 'Letter Show' }).click();
+  await page.getByRole('button', { name: 'Play a', exact: true }).click();
+  await expect.poll(() => recordings(page)).toEqual(['recording:name:a', 'recording:sound:a']);
+  await expect.poll(() => spoken(page)).toEqual(['is for apple']);
+});
+
 // Sound Detective, from the plan for new letter-writing games: "the app says a
 // letter's sound (the OT's sound recording; the letter's name where none is recorded)".
 test("Sound Detective plays the OT's recording of b's sound, whatever Say is set to", async ({ page }) => {
@@ -179,6 +208,8 @@ test("Sound Detective plays the OT's recording of b's sound, whatever Say is set
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: /^Ivy/ }).click();
   await page.getByRole('button', { name: 'Start tracing as Ivy' }).click();
+  // Approved plan, question 4: the name first would tell the child which card to tap.
+  await chooseSetting(page, 'Say', 'Its name, then its sound');
 
   await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'Sound Detective' }).click();

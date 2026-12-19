@@ -34,13 +34,29 @@ export function readClipKey(key: string): { kind: ClipKind; char: string } | nul
   return m ? { kind: m[1] as ClipKind, char: m[2]! } : null;
 }
 
+/** The pause between a letter's name and its sound, in ms: "a" ... "ah". */
+export const NAME_SOUND_GAP_MS = 400;
+
 /**
- * What plays as a character opens. With Say set to its sound, the OT's
- * recording of the sound; the device's voice cannot make letter sounds, so
- * without that recording it falls back to the name. A name plays the OT's
- * recording where there is one, else the device's voice.
+ * What a character is said as: Say's choice (its name, or its name then its
+ * sound), or its sound alone, as Sound Detective asks so the name never gives
+ * away which card to tap.
  */
-export function chooseClip(spoken: Spoken, recorded: ReadonlySet<ClipKind>): 'name' | 'sound' | 'device' {
-  if (spoken === 'sound' && recorded.has('sound')) return 'sound';
-  return recorded.has('name') ? 'name' : 'device';
+export type SayWhat = Spoken | 'sound-alone';
+
+/** One step of saying a character: a kept recording, the device's voice saying its name, or a pause. */
+export type SayStep = { play: 'name' | 'sound' } | { play: 'device' } | { pause: number };
+
+/**
+ * What plays as a character opens. Its name is the OT's recording where there
+ * is one, else the device's voice. With Say set to its name then its sound,
+ * the OT's recording of the sound follows a short pause; the device's voice
+ * cannot make letter sounds, so without that recording the name is said alone.
+ * Sound Detective's sound alone falls back to the name the same way.
+ */
+export function sayPlan(what: SayWhat, recorded: ReadonlySet<ClipKind>): SayStep[] {
+  const name: SayStep = recorded.has('name') ? { play: 'name' } : { play: 'device' };
+  if (what === 'sound-alone') return [recorded.has('sound') ? { play: 'sound' } : name];
+  if (what === 'sound' && recorded.has('sound')) return [name, { pause: NAME_SOUND_GAP_MS }, { play: 'sound' }];
+  return [name];
 }

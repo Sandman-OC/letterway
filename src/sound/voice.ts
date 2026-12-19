@@ -1,9 +1,8 @@
 import type { Traceable } from '../letters/victorian.ts';
-import type { Settings } from '../settings.ts';
 import { loadClip, type StoredClip } from '../storage/clips.ts';
 import { hush, speak, spokenName } from '../ui/speech.ts';
 import { announce, audioContext, playClip, stopClip } from './audio.ts';
-import { chooseClip, clipKey, type ClipKind } from './clips.ts';
+import { clipKey, sayPlan, type ClipKind, type SayWhat } from './clips.ts';
 
 const decoded = new Map<string, AudioBuffer>();
 
@@ -39,40 +38,45 @@ export async function playRecording(kind: ClipKind, char: string, stored: Stored
 let latest = 0;
 
 /**
- * Says a character as it opens or its name button is pressed: the OT's
- * recording when there is one for what Say asks, else the device's voice
- * saying its name (see chooseClip). `then` is said after it by the device's
- * voice, as Letter Show says "a is for apple": the recording of a, then "is
- * for apple". Resolves once all of it has been said, or at once when a newer
- * call takes over.
+ * Says a character as it opens or its name button is pressed, step by step as
+ * sayPlan sets out: its name (the OT's recording, else the device's voice),
+ * then with Say set to its name then its sound, a pause and her recording of
+ * the sound. `then` is said after it all by the device's voice, as Letter Show
+ * says "a, ah, is for apple". Resolves once all of it has been said, or at
+ * once when a newer call takes over.
  */
-export async function sayCharacter(c: Traceable, settings: Pick<Settings, 'spoken'>, then?: string): Promise<void> {
+export async function sayCharacter(c: Traceable, settings: { spoken: SayWhat }, then?: string): Promise<void> {
   const call = ++latest;
   stopClip();
   const [name, sound] = await Promise.all(
     (['name', 'sound'] as const).map((k) => loadClip(k, c.char).catch(() => undefined)),
   );
-  // A newer call (the next letter, or another press) has taken over.
-  if (call !== latest) return;
   const recorded = new Set<ClipKind>();
   if (name) recorded.add('name');
   if (sound) recorded.add('sound');
-  const pick = chooseClip(settings.spoken, recorded);
-  if (pick !== 'device') {
-    const playing = await playRecording(pick, c.char, pick === 'name' ? name! : sound!);
-    if (playing) {
-      await playing.ended;
-      if (then && call === latest) await speak(then);
-      return;
+  for (const step of sayPlan(settings.spoken, recorded)) {
+    // A newer call (the next letter, or another press) has taken over.
+    if (call !== latest) return;
+    if ('pause' in step) {
+      await new Promise((resolve) => setTimeout(resolve, step.pause));
+      continue;
     }
+    if (step.play !== 'device') {
+      const playing = await playRecording(step.play, c.char, step.play === 'name' ? name! : sound!);
+      if (playing) {
+        await playing.ended;
+        continue;
+      }
+      // A sound that cannot play is left out; the device's voice cannot make it.
+      if (step.play === 'sound' && settings.spoken !== 'sound-alone') continue;
+      if (call !== latest) return;
+    }
+    hush();
+    // The letter is its own utterance, as its recording is: voices read the a
+    // of "a is for apple" as the word "uh", and a lone letter as its name.
+    await speak(spokenName(c));
   }
-  if (call !== latest) return;
-  hush();
-  // The letter is its own utterance, as its recording is: voices read the a
-  // of "a is for apple" as the word "uh", and a lone letter as its name.
-  const letter = speak(spokenName(c));
-  if (!then) return letter;
-  await Promise.all([letter, speak(then)]);
+  if (then && call === latest) await speak(then);
 }
 
 /** Cuts off the name or sound being said, including one still being looked up. */

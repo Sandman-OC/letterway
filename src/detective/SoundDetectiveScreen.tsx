@@ -75,7 +75,7 @@ export function SoundDetectiveScreen({ settings, child, taskLetters, starsOf, on
   const rule = tracingRule(settings, fiveStars ? step : null);
 
   // The device's voice cannot make letter sounds, so a letter with no sound recorded says its name.
-  const sayIt = () => void sayCharacter(target, { spoken: 'sound' });
+  const sayIt = () => void sayCharacter(target, { spoken: 'sound-alone' });
   useEffect(sayIt, [puzzle]);
   useEffect(() => () => clearTimeout(timer.current), []);
 

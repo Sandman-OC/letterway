@@ -3,7 +3,7 @@
 // words; original sound effects", and the off-path rule "with or without a sound".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseClip, type ClipKind } from '../src/sound/clips.ts';
+import { sayPlan, type ClipKind } from '../src/sound/clips.ts';
 import { effectFor, roadEffectFor } from '../src/sound/effects.ts';
 import { DEFAULT_SETTINGS } from '../src/settings.ts';
 import { findCharacter } from '../src/letters/shapes.ts';
@@ -12,17 +12,29 @@ import { spokenName } from '../src/ui/speech.ts';
 
 const kept = (...kinds: ClipKind[]) => new Set(kinds);
 
-test("a letter plays the OT's recording of its name, else the device's voice", () => {
-  assert.equal(chooseClip('name', kept('name', 'sound')), 'name');
-  assert.equal(chooseClip('name', kept('sound')), 'device');
-  assert.equal(chooseClip('name', kept()), 'device');
+test("Say its name plays the OT's recording of the name, else the device's voice", () => {
+  assert.deepEqual(sayPlan('name', kept('name', 'sound')), [{ play: 'name' }]);
+  assert.deepEqual(sayPlan('name', kept('sound')), [{ play: 'device' }]);
+  assert.deepEqual(sayPlan('name', kept()), [{ play: 'device' }]);
 });
 
-test('with Say set to its sound, a letter plays the recorded sound, falling back to its name', () => {
-  assert.equal(chooseClip('sound', kept('name', 'sound')), 'sound');
-  assert.equal(chooseClip('sound', kept('name')), 'name');
-  // The device's voice cannot make a letter's sound, so it says the name.
-  assert.equal(chooseClip('sound', kept()), 'device');
+// Asked for: "say the letter, and then the sound (e.g A is Ay - Ah)", with the
+// approved plan's 0.4 s pause between, and the name alone while no sound is recorded.
+test('Say its name then its sound plays the name, a 0.4 s pause, then the recorded sound', () => {
+  assert.deepEqual(sayPlan('sound', kept('name', 'sound')), [{ play: 'name' }, { pause: 400 }, { play: 'sound' }]);
+  assert.deepEqual(sayPlan('sound', kept('sound')), [{ play: 'device' }, { pause: 400 }, { play: 'sound' }]);
+  // The device's voice cannot make a letter's sound, so without its recording the name is said alone.
+  assert.deepEqual(sayPlan('sound', kept('name')), [{ play: 'name' }]);
+  assert.deepEqual(sayPlan('sound', kept()), [{ play: 'device' }]);
+});
+
+// Approved plan, question 4: Sound Detective keeps the sound alone, since the
+// name first would tell the child which card to tap.
+test('Sound Detective says the sound alone, falling back to the name with no sound recorded', () => {
+  assert.deepEqual(sayPlan('sound-alone', kept('name', 'sound')), [{ play: 'sound' }]);
+  assert.deepEqual(sayPlan('sound-alone', kept('sound')), [{ play: 'sound' }]);
+  assert.deepEqual(sayPlan('sound-alone', kept('name')), [{ play: 'name' }]);
+  assert.deepEqual(sayPlan('sound-alone', kept()), [{ play: 'device' }]);
 });
 
 // Asked for: the voice says just the letter, such as "x", never "capital x".

@@ -190,8 +190,8 @@ export function RecordingsPage({ onBack }: { onBack: () => void }) {
       <div className="ot-body">
         <p className="hint">
           Record your own voice saying each character's name, and each letter's sound. A recording plays in place of the device's voice when the
-          character opens. Under Say in the tracing settings, choose whether a letter says its name or its sound; a letter with no sound recorded
-          says its name. Recordings stay on this device and go into backup files.
+          character opens. Under Say in the tracing settings, choose whether a letter says its name, or its name then its sound; a letter
+          with no sound recorded says its name alone. Recordings stay on this device and go into backup files.
         </p>
         <p className="hint">
           Each character's Tip is the words a child sees and hears as the demo hand draws it. Words changes them to the words your children
