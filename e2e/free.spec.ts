@@ -274,7 +274,7 @@ test('with free drawing on every tracing, the pen line drawn beside the model ta
   await evidence(page, 'free-pen-extra-thick');
 });
 
-/** The miss tip's box keeps 30 px clear of page point `p`: at this size a start dot's radius is about 13 px, and its number reaches twice that above it. */
+/** The miss tip's box keeps 30 px clear of page point `p`: at this size a start dot's radius is about 18 px, and the top of its number sits about 28 px above its centre. */
 async function expectTipClearOf(page: Page, p: Point): Promise<void> {
   const box = (await page.getByTestId('free-tip').boundingBox())!;
   const covers = p.x + 30 > box.x && p.x - 30 < box.x + box.width && p.y + 30 > box.y && p.y - 30 < box.y + box.height;
