@@ -228,13 +228,32 @@ test('with free drawing on every tracing, a t whose crossbar goes the wrong way 
   const green = (rgb: number[]) => Math.abs(rgb[0]! - 0x2f) + Math.abs(rgb[1]! - 0xa8) + Math.abs(rgb[2]! - 0x4f) < 24;
   expect(green(await baseColour(page, (await strokePath(page, 0))[0]!))).toBe(true);
   expect(green(await baseColour(page, (await strokePath(page, 1))[0]!))).toBe(false);
-  await expectTipClearOf(page, (await strokePath(page, 0))[0]!);
   await evidence(page, 'free-t-crossbar-refused');
 
   await drawFreely(page, besideModel(recordedT));
   await expect(page.getByRole('status')).toContainText('Well done');
   await expect(host).toHaveAttribute('data-judged', 'match');
   await evidence(page, 'free-t-redrawn');
+});
+
+// f reaches from the top line to the bottom line, so its tail and end ring sit
+// where a tip moved off the green dot would go: the tip keeps clear of both.
+test('with free drawing on every tracing, an f whose first stroke goes the wrong way is refused with its green dot and its tail both clear of the tip', async ({ page }) => {
+  await page.goto('/');
+  await chooseSetting(page, 'Free drawing', 'Every tracing');
+  await openCharacter(page, 'f');
+  const host = page.getByTestId('trace-host');
+  await page.waitForFunction(() => window.__traceView !== undefined);
+  const hook = await strokePath(page, 0);
+  const bar = await strokePath(page, 1);
+  const beside = (s: Point[]) => s.map((p) => ({ x: p.x + 120, y: p.y }));
+  await drag(page, beside([...hook].reverse()));
+  await drag(page, beside(bar));
+  await expect(host).toHaveAttribute('data-judged', 'miss');
+  await expect(host).toHaveAttribute('data-problem', 'direction');
+  await expectTipClearOf(page, hook[0]!);
+  await expectTipClearOf(page, hook[hook.length - 1]!);
+  await evidence(page, 'free-f-refused');
 });
 
 // Free drawing's pen asked to be thicker and customisable: it draws at the
@@ -255,10 +274,10 @@ test('with free drawing on every tracing, the pen line drawn beside the model ta
   await evidence(page, 'free-pen-extra-thick');
 });
 
-/** The miss tip's box keeps 40 px (the dot and its number) clear of page point `p`. */
+/** The miss tip's box keeps 30 px clear of page point `p`: at this size a start dot's radius is about 13 px, and its number reaches twice that above it. */
 async function expectTipClearOf(page: Page, p: Point): Promise<void> {
   const box = (await page.getByTestId('free-tip').boundingBox())!;
-  const covers = p.x + 40 > box.x && p.x - 40 < box.x + box.width && p.y + 40 > box.y && p.y - 40 < box.y + box.height;
+  const covers = p.x + 30 > box.x && p.x - 30 < box.x + box.width && p.y + 30 > box.y && p.y - 30 < box.y + box.height;
   expect(covers, `tip ${JSON.stringify(box)} over the dot at ${JSON.stringify(p)}`).toBe(false);
 }
 

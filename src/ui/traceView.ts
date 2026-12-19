@@ -376,19 +376,34 @@ export class TraceView {
 
   /**
    * The miss tip sits at the top of the surface, where a tall letter's start
-   * dot can be; it tells the child to start at that dot, so when it would
-   * cover the dot or its number it moves to the bottom.
+   * dot can be; it tells the child to start at that dot, so it moves to the
+   * bottom when it would cover the dot or its number. A letter that reaches
+   * the bottom (f, a word with p or y) has its tail and end ring there, so
+   * the tip moves only when the bottom is clear of the model's line, unless
+   * the top covers the dot itself. The light band may meet the tip: on b it
+   * reaches the bottom of the surface.
    */
   private placeTip(): void {
     const line = this.tipLine;
-    const s = this.tracer.strokes[0];
-    if (!line || line.hidden || !s) return;
+    const strokes = this.tracer.strokes;
+    if (!line || line.hidden || strokes.length === 0) return;
+    const covers = (b: DOMRect, p: Point, m: number) =>
+      p.x + m > b.left && p.x - m < b.right && p.y + m > b.top && p.y - m < b.bottom;
     line.classList.remove('free-tip-low');
-    const dot = this.clientPoint(s.points[0]!);
-    // The dot's radius (drawBase) times three takes in its number beside it.
-    const m = Math.max(10, this.ui * 0.075) * 1.15 * 3;
-    const b = line.getBoundingClientRect();
-    if (dot.x + m > b.left && dot.x - m < b.right && dot.y + m > b.top && dot.y - m < b.bottom) line.classList.add('free-tip-low');
+    const dot = this.clientPoint(strokes[0]!.points[0]!);
+    // The dot's radius (drawBase); three of them take in its number beside it.
+    const r = Math.max(10, this.ui * 0.075) * 1.15;
+    const top = line.getBoundingClientRect();
+    if (!covers(top, dot, 3 * r)) return;
+    line.classList.add('free-tip-low');
+    if (covers(top, dot, r)) return;
+    const low = line.getBoundingClientRect();
+    const blocked = strokes.some((s) => {
+      const end = this.clientPoint(s.points[s.points.length - 1]!);
+      // The end ring is drawn about the dot's size.
+      return covers(low, end, 3 * r) || s.points.some((p) => covers(low, this.clientPoint(p), r / 2));
+    });
+    if (blocked) line.classList.remove('free-tip-low');
   }
 
   private resize(): void {
