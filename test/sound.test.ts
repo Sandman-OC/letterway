@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { chooseClip, type ClipKind } from '../src/sound/clips.ts';
 import { effectFor, roadEffectFor } from '../src/sound/effects.ts';
 import { DEFAULT_SETTINGS } from '../src/settings.ts';
+import { findCharacter } from '../src/letters/shapes.ts';
+import { VICTORIAN_LETTERS } from '../src/letters/victorian.ts';
+import { spokenName } from '../src/ui/speech.ts';
 
 const kept = (...kinds: ClipKind[]) => new Set(kinds);
 
@@ -20,6 +23,15 @@ test('with Say set to its sound, a letter plays the recorded sound, falling back
   assert.equal(chooseClip('sound', kept('name')), 'name');
   // The device's voice cannot make a letter's sound, so it says the name.
   assert.equal(chooseClip('sound', kept()), 'device');
+});
+
+// Asked for: the voice says just the letter, such as "x", never "capital x".
+test('the device voice says a letter, lower case or capital, as the letter alone', () => {
+  assert.equal(spokenName(findCharacter('x')!), 'x.');
+  assert.equal(spokenName(findCharacter('X')!), 'x.');
+  assert.equal(spokenName(findCharacter('a')!), 'a.');
+  assert.equal(spokenName(findCharacter('A')!), 'a.');
+  for (const l of VICTORIAN_LETTERS.filter((l) => l.kind !== 'numeral')) assert.match(spokenName(l), /^[a-z]\.$/, l.name);
 });
 
 test('tracing milestones play effects; dragging along the path and a missed start play none', () => {

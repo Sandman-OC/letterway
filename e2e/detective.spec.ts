@@ -26,7 +26,7 @@ test('a wrong pick is traced and saved, then the sound comes again with the righ
   await expect(cards.getByRole('button')).toHaveCount(3);
   for (const c of ['b', 'd', 'p']) await expect(cards.getByRole('button', { name: `Pick ${c}`, exact: true })).toBeVisible();
   // b has no sound recorded, so the device's voice says its name.
-  await expect.poll(() => spoken(page)).toEqual(['B']);
+  await expect.poll(() => spoken(page)).toEqual(['b.']);
   await expect(page.getByRole('img', { name: '0 of 5' })).toBeVisible();
   await expect(page.getByTestId('detective-clue')).toBeVisible();
   await expect(page.getByTestId('card-start-dot')).toHaveCount(0);
@@ -37,7 +37,7 @@ test('a wrong pick is traced and saved, then the sound comes again with the righ
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-char', 'd');
   await traceOnce(page);
   await expect(cards).toHaveAttribute('data-hint', 'shown');
-  await expect.poll(() => spoken(page)).toEqual(['B', 'B']);
+  await expect.poll(() => spoken(page)).toEqual(['b.', 'b.']);
   await expect(cards.getByRole('button', { name: 'Pick b', exact: true }).getByTestId('card-start-dot')).toBeVisible();
   await expect(page.getByTestId('card-start-dot')).toHaveCount(1);
   await expect(page.getByRole('img', { name: '0 of 5' })).toBeVisible();
@@ -56,7 +56,7 @@ test('a wrong pick is traced and saved, then the sound comes again with the righ
   await evidence(page, 'detective-scene');
   await expect(cards.getByRole('button')).toHaveCount(3, { timeout: 10_000 });
   await expect(cards).not.toHaveAttribute('data-hint', 'shown');
-  await expect.poll(() => spoken(page)).toEqual(['B', 'B', 'B']);
+  await expect.poll(() => spoken(page)).toEqual(['b.', 'b.', 'b.']);
   // The scenes are the reward: no reward game follows.
   await expect(page.getByTestId('game-host')).toHaveCount(0);
 

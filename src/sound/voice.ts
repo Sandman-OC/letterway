@@ -68,7 +68,11 @@ export async function sayCharacter(c: Traceable, settings: Pick<Settings, 'spoke
   }
   if (call !== latest) return;
   hush();
-  return speak(then ? `${spokenName(c)} ${then}` : spokenName(c));
+  // The letter is its own utterance, as its recording is: voices read the a
+  // of "a is for apple" as the word "uh", and a lone letter as its name.
+  const letter = speak(spokenName(c));
+  if (!then) return letter;
+  await Promise.all([letter, speak(then)]);
 }
 
 /** Cuts off the name or sound being said, including one still being looked up. */

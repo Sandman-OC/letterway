@@ -56,9 +56,9 @@ test('with no child chosen, the garden grows a plant for each character in the s
   await evidence(page, 'garden-guest');
 
   await garden.getByRole('button', { name: 'b, a flower, traced 3 times' }).click();
-  await expect.poll(() => spoken(page)).toEqual(['B']);
+  await expect.poll(() => spoken(page)).toEqual(['b.']);
   await garden.getByRole('button', { name: 'capital A, a big flower, traced 10 times' }).click();
-  await expect.poll(() => spoken(page)).toEqual(['B', 'capital A']);
+  await expect.poll(() => spoken(page)).toEqual(['b.', 'a.']);
 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();

@@ -47,7 +47,7 @@ test("the OT records a's name and sound; a plays that recording as it opens, b w
   await expect.poll(() => recordings(page)).toEqual(['recording:name:a', 'recording:name:a']);
   await page.getByRole('button', { name: 'Back' }).click();
   await openCharacter(page, 'b');
-  await expect.poll(() => spoken(page)).toEqual(['B']);
+  await expect.poll(() => spoken(page)).toEqual(['b.']);
 
   await chooseSetting(page, 'Say', 'Its sound');
   await page.getByRole('button', { name: 'Back' }).click();
@@ -56,9 +56,9 @@ test("the OT records a's name and sound; a plays that recording as it opens, b w
   // b has no sound recorded; the device's voice says its name instead.
   await page.getByRole('button', { name: 'Back' }).click();
   await openCharacter(page, 'b');
-  await expect.poll(() => spoken(page)).toEqual(['B', 'B']);
+  await expect.poll(() => spoken(page)).toEqual(['b.', 'b.']);
   // The device's voice was never used for a.
-  expect(await spoken(page)).not.toContain('A');
+  expect(await spoken(page)).not.toContain('a.');
 });
 
 test("a backup file brings the OT's recording to another device, where a plays it", async ({ page }, info) => {
@@ -90,7 +90,7 @@ test("a backup file brings the OT's recording to another device, where a plays i
   await openCharacter(page, 'a');
   await expect.poll(() => sounds(page)).toEqual([{ kind: 'recording', key: 'recording:name:a', seconds: 1.16 }]);
   // The device's voice goes on to say a's stroke tip, but never its name.
-  expect(await spoken(page)).not.toContain('A');
+  expect(await spoken(page)).not.toContain('a.');
 });
 
 test('effects play as a stroke starts, as it reaches its end dot and as the letter finishes; the switch turns them off', async ({ page }) => {

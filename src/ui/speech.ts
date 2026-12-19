@@ -1,12 +1,14 @@
 import type { Traceable } from '../letters/victorian.ts';
 
 /**
- * The words the device's voice says for a character. A lone lower-case
- * letter is read by some voices as a word ("a" as "uh"); its capital is read
- * as the letter's name, so lower-case letters are spoken as their capital.
+ * The words the device's voice says for a character. A letter, lower case or
+ * capital, is said as its lower case letter and a full stop, "x.", so the
+ * child hears only the letter's name: Apple's voices read a lone capital as
+ * "capital X", and Microsoft's Hazel and Zira read a lone "a" as the word "uh"
+ * but "a." as the letter. Numerals and shapes say their name.
  */
 export function spokenName(c: Traceable): string {
-  return c.kind === 'lower' ? c.char.toUpperCase() : c.name;
+  return c.kind === 'lower' || c.kind === 'capital' ? `${c.char.toLowerCase()}.` : c.name;
 }
 
 let voice: SpeechSynthesisVoice | null | undefined;

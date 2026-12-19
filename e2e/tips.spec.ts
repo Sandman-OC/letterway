@@ -26,24 +26,24 @@ test("t says its name, then its start while the hand waits on the green dot, the
   await page.goto('/');
   await openCharacter(page, 't');
   await expect(strip(page)).toHaveText(T_STRIP);
-  await expect.poll(() => spoken(page)).toEqual(['T']);
+  await expect.poll(() => spoken(page)).toEqual(['t.']);
   // From here the page's clock moves only when the journey moves it.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
   await endSpeech(page);
-  await expect.poll(() => spoken(page)).toEqual(['T', ...T_TIP.slice(0, 1)]);
+  await expect.poll(() => spoken(page)).toEqual(['t.', ...T_TIP.slice(0, 1)]);
   // Without waiting, the hand would begin stroke 1 a third of a second in.
   await page.clock.runFor(3000);
-  expect(await spoken(page)).toEqual(['T', ...T_TIP.slice(0, 1)]);
+  expect(await spoken(page)).toEqual(['t.', ...T_TIP.slice(0, 1)]);
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'playing');
   await expect(currentTip(page)).toHaveText(T_STRIP[0]!);
   await pausedEvidence(page, 'tip-t-waiting-on-start');
 
   await endSpeech(page);
   await page.clock.runFor(100);
-  await expect.poll(() => spoken(page)).toEqual(['T', ...T_TIP.slice(0, 2)]);
+  await expect.poll(() => spoken(page)).toEqual(['t.', ...T_TIP.slice(0, 2)]);
   await endSpeech(page);
   await page.clock.runFor(3000);
-  await expect.poll(() => spoken(page)).toEqual(['T', ...T_TIP]);
+  await expect.poll(() => spoken(page)).toEqual(['t.', ...T_TIP]);
   await expect(currentTip(page)).toHaveText(T_STRIP[1]!);
   await pausedEvidence(page, 'tip-t-stroke-2');
   await endSpeech(page);
@@ -55,9 +55,9 @@ test('a touch stops the demo and the voice', async ({ page }) => {
   await recordSpeech(page, true);
   await page.goto('/');
   await openCharacter(page, 't');
-  await expect.poll(() => spoken(page)).toEqual(['T']);
+  await expect.poll(() => spoken(page)).toEqual(['t.']);
   await endSpeech(page);
-  await expect.poll(() => spoken(page)).toEqual(['T', T_TIP[0]]);
+  await expect.poll(() => spoken(page)).toEqual(['t.', T_TIP[0]]);
   const before = await hushes(page);
   const box = (await page.getByTestId('trace-host').boundingBox())!;
   await page.mouse.click(box.x + 40, box.y + 40);
@@ -65,7 +65,7 @@ test('a touch stops the demo and the voice', async ({ page }) => {
   expect(await hushes(page)).toBeGreaterThan(before);
   // The cut-off start sentence ends nothing waiting on it: stroke 1's words are never said.
   await endSpeech(page);
-  expect(await spoken(page)).toEqual(['T', T_TIP[0]]);
+  expect(await spoken(page)).toEqual(['t.', T_TIP[0]]);
 });
 
 test('after the demo the strip follows the stroke the child is on', async ({ page }) => {
@@ -84,10 +84,10 @@ test('Show only says just the name and keeps the strip; Off takes the strip away
   await page.goto('/');
   await chooseSetting(page, 'Stroke tips', 'Show only');
   await openCharacter(page, 't');
-  await expect.poll(() => spoken(page)).toEqual(['T']);
+  await expect.poll(() => spoken(page)).toEqual(['t.']);
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'playing');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'stopped', { timeout: 10_000 });
-  expect(await spoken(page)).toEqual(['T']);
+  expect(await spoken(page)).toEqual(['t.']);
   await expect(strip(page)).toHaveText(T_STRIP);
   await evidence(page, 'tip-show-only');
 
@@ -114,7 +114,7 @@ test('5 stars: the strip shows at stars 1 to 3 and hides at 4 and 5, where Show 
   await evidence(page, 'tip-five-stars-step-4');
   const said = (await spoken(page)).length;
   await page.getByRole('button', { name: 'Show me' }).click();
-  await expect.poll(async () => (await spoken(page)).slice(said)).toEqual(['L', 'Start at the top.', 'Down, and flick.']);
+  await expect.poll(async () => (await spoken(page)).slice(said)).toEqual(['l.', 'Start at the top.', 'Down, and flick.']);
 });
 
 test('the left-handed and joined forms have their own words', async ({ page }) => {
@@ -173,7 +173,7 @@ test("the OT rewords t's tip: the strip, Check the letters and the device's voic
 
   await openCharacter(page, 't');
   await expect(strip(page)).toHaveText([`1${T_BELT[0]} ${T_BELT[1]}`, `2${T_BELT[2]}`]);
-  await expect.poll(() => spoken(page)).toEqual(['T', ...T_BELT]);
+  await expect.poll(() => spoken(page)).toEqual(['t.', ...T_BELT]);
   await evidence(page, 'tip-own-words-strip');
 
   await goHome(page);

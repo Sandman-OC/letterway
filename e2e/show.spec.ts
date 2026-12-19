@@ -25,8 +25,8 @@ test('tracing a five times plays five apple scenes, the finale and Well done, an
   const host = page.getByTestId('trace-host');
   await expect(scene).toHaveAttribute('data-scene', 'apple');
   await expect(page.getByRole('button', { name: 'Say a is for apple' })).toBeVisible();
-  // a is spoken as its capital, which voices read as the letter's name.
-  await expect.poll(() => spoken(page)).toEqual(['A is for apple']);
+  // The letter is said on its own, then its word.
+  await expect.poll(() => spoken(page)).toEqual(['a.', 'is for apple']);
   await expect(page.getByRole('img', { name: '0 of 5' })).toBeVisible();
 
   for (let n = 1; n <= 5; n++) {

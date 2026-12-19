@@ -38,16 +38,16 @@ test('home has four activities and the Games tile; a letter opens by saying its 
 
   await openCharacter(page, 'a');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'playing');
-  // Lower-case letters are spoken as their capital, which voices read as the letter's name.
+  // A letter is said as the letter alone, never "capital" (speech.ts, spokenName).
   // The name is said once the app has looked for the OT's own recording of it, so it is waited for.
   // Its stroke tip follows, as the demo hand draws (tips.spec.ts).
-  const A = ['A', "Start at one o'clock.", 'Back round like c, up, down, and flick.'];
+  const A = ['a.', "Start at one o'clock.", 'Back round like c, up, down, and flick.'];
   await expect.poll(() => spoken(page)).toEqual(A);
   await page.waitForTimeout(1500);
   await evidence(page, 'a-demo');
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'stopped', { timeout: 10_000 });
   await page.getByRole('button', { name: 'Say a' }).click();
-  await expect.poll(() => spoken(page)).toEqual([...A, 'A']);
+  await expect.poll(() => spoken(page)).toEqual([...A, 'a.']);
   await page.getByRole('button', { name: 'Show me' }).click();
   await expect(page.getByTestId('trace-host')).toHaveAttribute('data-demo', 'playing');
 
@@ -55,9 +55,9 @@ test('home has four activities and the Games tile; a letter opens by saying its 
   await openCharacter(page, 'capital E');
   const fromE = async () => {
     const said = await spoken(page);
-    return said.slice(said.indexOf('capital E'), said.indexOf('capital E') + 2);
+    return said.slice(said.indexOf('e.'), said.indexOf('e.') + 2);
   };
-  await expect.poll(fromE).toEqual(['capital E', 'Start at the top.']);
+  await expect.poll(fromE).toEqual(['e.', 'Start at the top.']);
 });
 
 test('names stay quiet when the OT turns them off', async ({ page }) => {

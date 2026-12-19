@@ -74,7 +74,7 @@ test("the OT's recording of t's tip plays with the demo in place of the device's
   // The demo ends no sooner than her recording does.
   expect(stopped - started).toBeGreaterThanOrEqual(made!.seconds * 1000 - 100);
   // The device's voice said t's name, and none of the tip.
-  expect(await spoken(page)).toEqual(['T']);
+  expect(await spoken(page)).toEqual(['t.']);
 
   // Show only shows the words and plays no recording.
   await chooseSetting(page, 'Stroke tips', 'Show only');
@@ -93,7 +93,7 @@ test("the OT's recording of t's tip plays with the demo in place of the device's
   await page.getByRole('button', { name: 'Close' }).click();
   const said = (await spoken(page)).length;
   await openCharacter(page, 't');
-  await expect.poll(async () => (await spoken(page)).slice(said)).toEqual(['T', ...T_BUILT_IN]);
+  await expect.poll(async () => (await spoken(page)).slice(said)).toEqual(['t.', ...T_BUILT_IN]);
   expect(await recordings(page)).toHaveLength(2);
 });
 
