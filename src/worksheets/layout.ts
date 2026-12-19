@@ -27,6 +27,8 @@ export const COLOURS = {
 };
 
 export type SheetItem =
+  /** A filled rectangle from `from` (top left) to `to` (bottom right): a third's fill. */
+  | { kind: 'rect'; from: Point; to: Point; colour: string }
   /** A round line has round caps, which turn a dash of length 0 into a dot. */
   | { kind: 'line'; from: Point; to: Point; width: number; colour: string; dash?: [number, number]; round?: boolean }
   /** A stroke's centre line, solid or dashed. */
@@ -105,7 +107,7 @@ const place = (originX: number, baseY: number, scale: number) => (p: Point): Poi
   y: baseY - p.y * scale,
 });
 
-/** The four writing lines from `x1` to `x2`, with the baseline at `baseY`. */
+/** The four writing lines from `x1` to `x2`, with the baseline at `baseY`; dotted thirds have their thirds' fills under them. */
 function writingLines(x1: number, x2: number, baseY: number, unit: number, lines: WritingLines): SheetItem[] {
   const line = (y: number, width: number, colour: string, d?: [number, number], round?: boolean): SheetItem => ({
     kind: 'line',
@@ -117,10 +119,12 @@ function writingLines(x1: number, x2: number, baseY: number, unit: number, lines
     ...(round ? { round } : {}),
   });
   if (lines === 'dotted-thirds') {
-    const { boldColour, dotColour, bold, dotted, print } = DOTTED_THIRDS;
+    const { fills, lines: rules, print } = DOTTED_THIRDS;
     return [
-      ...bold.map((y) => line(y, print.boldWidth * unit, boldColour)),
-      ...dotted.map((y) => line(y, print.dotSize * unit, dotColour, [0, print.dotGap * unit], true)),
+      ...fills.map((f): SheetItem => ({ kind: 'rect', from: { x: x1, y: baseY - f.top * unit }, to: { x: x2, y: baseY - f.bottom * unit }, colour: f.colour })),
+      ...rules.map((l) =>
+        l.bold ? line(l.y, print.boldWidth * unit, l.colour) : line(l.y, print.lineWidth * unit, l.colour, [print.dash * unit, print.gap * unit]),
+      ),
     ];
   }
   const w = Math.max(0.5, unit * 0.03);

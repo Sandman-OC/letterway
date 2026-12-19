@@ -69,6 +69,12 @@ export class Tracer {
   /** How many of the current stroke's key points have been passed. */
   keysPassed = 0;
   phase: Phase = 'waiting';
+  /**
+   * The band's width in body units is divided by this. A view zoomed in on the
+   * letter sets it to its zoom, so the band keeps its unzoomed width on screen
+   * and the off-path rule matches the band drawn.
+   */
+  bandScale = 1;
   private last: Point | null = null;
 
   constructor(letter: Traceable, options: TraceOptions) {
@@ -78,7 +84,7 @@ export class Tracer {
   }
 
   get halfWidth(): number {
-    return HALF_WIDTH[this.options.pathWidth];
+    return HALF_WIDTH[this.options.pathWidth] / this.bandScale;
   }
 
   get stroke(): SampledStroke | undefined {
@@ -96,7 +102,7 @@ export class Tracer {
   }
 
   private touchRadius(): number {
-    return Math.max(this.halfWidth, 0.12);
+    return Math.max(this.halfWidth, 0.12 / this.bandScale);
   }
 
   down(p: Point): TraceEvent[] {

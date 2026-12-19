@@ -6,6 +6,8 @@ const pts = (points: Point[]) => points.map((p) => `${p.x.toFixed(2)},${p.y.toFi
 
 function Item({ item, pictures }: { item: SheetItem; pictures: Map<string, string> }) {
   switch (item.kind) {
+    case 'rect':
+      return <rect x={item.from.x} y={item.from.y} width={item.to.x - item.from.x} height={item.to.y - item.from.y} fill={item.colour} />;
     case 'line':
       return (
         <line

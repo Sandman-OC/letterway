@@ -212,3 +212,21 @@ test('easier key points let a corner be rounded off that the usual band refuses'
   // Down the side (1.6) and half way along the bottom (0.5).
   assert.ok(easy.progress > 2.0, `progress carries on along the bottom, got ${easy.progress}`);
 });
+
+// The zoomed trace view keeps the band its unzoomed width on screen (the plan's
+// answer to "Should the path band, dots and pictures grow with the zoom?": keep
+// today's size), so the off-path rule narrows in body units by the zoom.
+test('zoomed 2.2 times, a hand 0.15 off l\'s stem is off the wide path, though it is inside unzoomed', () => {
+  for (const [bandScale, leaves] of [[1, false], [2.2, true]] as const) {
+    const t = tracer('l');
+    t.bandScale = bandScale;
+    const stroke = t.stroke!;
+    const events = [...t.down(stroke.points[0]!)];
+    // The wide band's half-width is 0.22; zoomed 2.2 times it is 0.1.
+    for (let i = 3; i < stroke.points.length; i += 3) {
+      const p = stroke.points[i]!;
+      events.push(...t.move({ x: p.x + 0.15, y: p.y }));
+    }
+    assert.equal(events.some((e) => e.type === 'off-path'), leaves, `zoom ${bandScale}`);
+  }
+});

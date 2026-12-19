@@ -24,8 +24,6 @@ async function traceA(page: Page): Promise<void> {
   await drag(page, path.slice(Math.round(path.length * 0.55) - 1));
 }
 
-const PAPER = [255, 253, 247];
-
 test('home has four activities and the Games tile; a letter opens by saying its name and showing the demo hand', async ({ page }) => {
   await recordSpeech(page);
   await page.goto('/');
@@ -96,15 +94,17 @@ test('5 stars: five tracings in a row, each harder, a star for each', async ({ p
     await expect(page.getByRole('img', { name: `${step - 1} of 5 stars` })).toBeVisible();
     const path = await strokePath(page, 0);
     const middle = path[Math.round(path.length / 2)]!;
-    // Steps 1 to 3 draw the path band under the model; 4 and 5 hide it.
+    // Steps 1 to 3 draw the path band under the model; 4 and 5 hide it, so the
+    // middle of the stroke shows the writing lines' own colour at that height.
+    const lines = (p: { y: number }) => baseColour(page, { x: 10, y: p.y });
     const band = await baseColour(page, middle);
-    if (step <= 3) expect(band).not.toEqual(PAPER);
-    else expect(band).toEqual(PAPER);
+    if (step <= 3) expect(band).not.toEqual(await lines(middle));
+    else expect(band).toEqual(await lines(middle));
     if (step === 5) {
       // Nothing shows where to start until a touch misses it.
-      expect(await baseColour(page, path[0]!)).toEqual(PAPER);
+      expect(await baseColour(page, path[0]!)).toEqual(await lines(path[0]!));
       await page.mouse.click(middle.x + 200, middle.y);
-      expect(await baseColour(page, path[0]!)).not.toEqual(PAPER);
+      expect(await baseColour(page, path[0]!)).not.toEqual(await lines(path[0]!));
     }
     await evidence(page, `five-stars-step-${step}`);
     await traceA(page);

@@ -10,7 +10,7 @@ import { drawDemoHand } from './demoHand.ts';
 import { CueClock } from './strokePlay.ts';
 import type { DemoCue } from './tipTalk.ts';
 import { BUMP_MS, CONFETTI_MS, PARK_MS, ROAD, carLength, drawBump, drawCar, drawConfetti, drawFlag, drawHouse, drawStart, drawStop, houseSize, housePlace, parkingSpot } from './roadLook.ts';
-import { DOTTED_THIRDS } from './writingLines.ts';
+import { BOX_BOTTOM, BOX_TOP, DOTTED_THIRDS, thirdsWindow } from './writingLines.ts';
 
 export interface TraceViewOptions {
   letter: Traceable;
@@ -62,10 +62,6 @@ const DEMO_SPEED = { slow: 0.55, normal: 0.9, fast: 1.5 };
 /** Pause before each demo stroke, so a pen lift between strokes can be seen. */
 const DEMO_PAUSE = 0.35;
 
-/** Vertical room the letter box needs, in body units: descender to ascender plus margins. */
-const BOX_TOP = 2.3;
-const BOX_BOTTOM = -1.2;
-
 /**
  * The tracing surface: three stacked canvases driven straight from pointer
  * events, outside React's render cycle. `base` holds the guide lines and the
@@ -85,7 +81,14 @@ export class TraceView {
   private opts: TraceViewOptions;
   private tracer: Tracer;
 
+  /** Pixels per body unit: the letter zoomed in on the thirds it uses. */
   private scale = 1;
+  /**
+   * Pixels per body unit had the view shown the whole box, as it did before
+   * the zoom. The path band, dots, stroke numbers, pictures and pen lines are
+   * sized by it, so they keep that size on screen however far a letter is zoomed.
+   */
+  private ui = 1;
   private ox = 0;
   private oy = 0;
   private dpr = 1;
@@ -176,7 +179,9 @@ export class TraceView {
 
   private makeTracer(): Tracer {
     const { settings, rule } = this.opts;
-    return new Tracer(this.opts.letter, { offPath: settings.offPath, easyKeys: settings.easyKeys, pathWidth: rule?.pathWidth ?? settings.pathWidth });
+    const tracer = new Tracer(this.opts.letter, { offPath: settings.offPath, easyKeys: settings.easyKeys, pathWidth: rule?.pathWidth ?? settings.pathWidth });
+    tracer.bandScale = this.scale / this.ui;
+    return tracer;
   }
 
   private get guide(): Guide {
@@ -301,17 +306,23 @@ export class TraceView {
     }
     let minX = Infinity;
     let maxX = -Infinity;
+    const ys: number[] = [];
     for (const s of this.tracer.strokes) {
       for (const p of s.points) {
         minX = Math.min(minX, p.x);
         maxX = Math.max(maxX, p.x);
+        ys.push(p.y);
       }
     }
     const widthUnits = Math.max(1.8, maxX - minX + 1.0);
     const size = this.opts.freeDraw ? 1 : SIZE_SCALE[this.opts.settings.size];
-    this.scale = Math.min(h / (BOX_TOP - BOX_BOTTOM), w / widthUnits) * size;
+    // The speed check's scribble has no letter to zoom in on.
+    const { top, bottom } = this.opts.freeDraw ? { top: BOX_TOP, bottom: BOX_BOTTOM } : thirdsWindow(ys);
+    this.ui = Math.min(h / (BOX_TOP - BOX_BOTTOM), w / widthUnits) * size;
+    this.scale = Math.min(h / (top - bottom), w / widthUnits) * size;
+    this.tracer.bandScale = this.scale / this.ui;
     this.ox = w / 2 - ((minX + maxX) / 2) * this.scale;
-    this.oy = h / 2 + ((BOX_TOP + BOX_BOTTOM) / 2) * this.scale;
+    this.oy = h / 2 + ((top + bottom) / 2) * this.scale;
     this.baseDirty = true;
     this.trailDirty = true;
     this.draw();
@@ -471,6 +482,15 @@ export class TraceView {
     this.begin(ctx);
     ctx.fillStyle = this.road ? ROAD.grass : COLORS.paper;
     ctx.fillRect(0, 0, w, this.host.clientHeight);
+    const thirds = this.opts.settings.writingLines === 'dotted-thirds';
+    // Road Trip keeps its grass: it draws the lines without the thirds' fills.
+    if (thirds && !this.road) {
+      for (const f of DOTTED_THIRDS.fills) {
+        const top = this.toScreen({ x: 0, y: f.top }).y;
+        ctx.fillStyle = f.colour;
+        ctx.fillRect(0, top, w, this.toScreen({ x: 0, y: f.bottom }).y - top);
+      }
+    }
 
     const guide = (y: number, color: string, dash: number[], width: number) => {
       const sy = this.toScreen({ x: 0, y }).y;
@@ -482,12 +502,12 @@ export class TraceView {
       ctx.lineWidth = width;
       ctx.stroke();
     };
-    if (this.opts.settings.writingLines === 'dotted-thirds') {
-      const { boldColour, dotColour, bold, dotted, screen } = DOTTED_THIRDS;
-      for (const y of bold) guide(y, boldColour, [], screen.boldWidth * this.scale);
-      ctx.lineCap = 'round';
-      for (const y of dotted) guide(y, dotColour, [0, screen.dotGap * this.scale], screen.dotSize * this.scale);
-      ctx.lineCap = 'butt';
+    if (thirds) {
+      const { lines, screen } = DOTTED_THIRDS;
+      for (const l of lines) {
+        if (l.bold) guide(l.y, l.colour, [], screen.boldWidth * this.scale);
+        else guide(l.y, l.colour, [screen.dash * this.scale, screen.gap * this.scale], screen.lineWidth * this.scale);
+      }
     } else {
       guide(2, COLORS.guideFaint, [10, 8], 2);
       guide(1, COLORS.guide, [10, 8], 2);
@@ -516,8 +536,8 @@ export class TraceView {
       });
       t.strokes.forEach((s) => {
         this.path(ctx, s);
-        ctx.lineWidth = Math.max(2, this.scale * 0.02);
-        ctx.setLineDash([this.scale * 0.05, this.scale * 0.05]);
+        ctx.lineWidth = Math.max(2, this.ui * 0.02);
+        ctx.setLineDash([this.ui * 0.05, this.ui * 0.05]);
         ctx.strokeStyle = COLORS.model;
         ctx.stroke();
       });
@@ -527,7 +547,7 @@ export class TraceView {
     const s = t.stroke;
     if (!s) return;
     if (show === 'none' && !this.hint) return;
-    const r = Math.max(10, this.scale * 0.075);
+    const r = Math.max(10, this.ui * 0.075);
     if (show === 'model') this.dot(ctx, s.points[s.points.length - 1]!, r, COLORS.end);
     if (t.progress === 0) {
       this.dot(ctx, s.points[0]!, r * 1.15, COLORS.start);
@@ -565,9 +585,9 @@ export class TraceView {
       });
       t.strokes.forEach((s) => {
         this.path(ctx, s);
-        ctx.lineWidth = Math.max(2, this.scale * 0.022);
+        ctx.lineWidth = Math.max(2, this.ui * 0.022);
         ctx.lineCap = 'butt';
-        ctx.setLineDash([this.scale * 0.08, this.scale * 0.07]);
+        ctx.setLineDash([this.ui * 0.08, this.ui * 0.07]);
         ctx.strokeStyle = ROAD.centre;
         ctx.stroke();
       });
@@ -577,12 +597,12 @@ export class TraceView {
     const last = t.strokes[t.strokes.length - 1];
     if (last && (show === 'model' || parked)) {
       const end = this.toScreen(last.points[last.points.length - 1]!);
-      drawHouse(ctx, housePlace(end, this.scale, this.host.clientWidth), houseSize(this.scale));
+      drawHouse(ctx, housePlace(end, this.ui, this.host.clientWidth), houseSize(this.ui));
     }
     const s = t.stroke;
     if (!s) return;
     if (show === 'none' && !this.hint) return;
-    const r = Math.max(10, this.scale * 0.075);
+    const r = Math.max(10, this.ui * 0.075);
     if (show === 'model') drawStop(ctx, this.toScreen(s.points[s.points.length - 1]!), r * 1.35);
     if (t.progress === 0) {
       const q = this.toScreen(s.points[0]!);
@@ -593,7 +613,7 @@ export class TraceView {
       const d = len > 0 ? { x: (b.x - q.x) / len, y: (b.y - q.y) / len } : { x: 1, y: 0 };
       let n = { x: d.y, y: -d.x };
       if (n.y > 0 || (n.y === 0 && n.x > 0)) n = { x: -n.x, y: -n.y };
-      const side = carLength(this.scale) * 0.28 + r;
+      const side = carLength(this.ui) * 0.28 + r;
       drawFlag(ctx, { x: q.x + n.x * side, y: q.y + n.y * side }, r * 1.15, n.x > 0.3);
       drawStart(ctx, q, r * 1.15);
       if (show === 'model') this.arrow(ctx, s);
@@ -613,14 +633,14 @@ export class TraceView {
   private drawRoadCar(ctx: CanvasRenderingContext2D): void {
     const t = this.tracer;
     const now = performance.now();
-    const len = carLength(this.scale);
+    const len = carLength(this.ui);
     let at: Point;
     let angle = this.carAngle;
     if (this.parkAt !== null) {
       const last = t.strokes[t.strokes.length - 1]!;
       const end = this.toScreen(last.points[last.points.length - 1]!);
-      const house = housePlace(end, this.scale, this.host.clientWidth);
-      const spot = parkingSpot(house, this.scale);
+      const house = housePlace(end, this.ui, this.host.clientWidth);
+      const spot = parkingSpot(house, this.ui);
       const from = this.carAt ?? end;
       const k = Math.min(1, (now - this.parkAt) / PARK_MS);
       const ease = 1 - (1 - k) * (1 - k);
@@ -630,8 +650,8 @@ export class TraceView {
       drawCar(ctx, at, angle, len);
       const since = (now - this.parkAt - PARK_MS) / 1000;
       if (since >= 0 && since < CONFETTI_MS / 1000) {
-        const size = houseSize(this.scale);
-        drawConfetti(ctx, { x: house.x + size / 2, y: house.y - size }, this.scale, since);
+        const size = houseSize(this.ui);
+        drawConfetti(ctx, { x: house.x + size / 2, y: house.y - size }, this.ui, since);
       }
       if (since < CONFETTI_MS / 1000) this.schedule();
       return;
@@ -665,7 +685,7 @@ export class TraceView {
     const a = this.toScreen(pointAt(s, at - 0.04));
     const b = this.toScreen(pointAt(s, at + 0.04));
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
-    const size = Math.max(9, this.scale * 0.07);
+    const size = Math.max(9, this.ui * 0.07);
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.rotate(ang);
@@ -680,7 +700,7 @@ export class TraceView {
   }
 
   private stampSize(): number {
-    return Math.max(0.26, 1.5 * this.tracer.halfWidth) * this.scale;
+    return Math.max(0.26 * this.ui, 1.5 * this.tracer.halfWidth * this.scale);
   }
 
   private drawTrail(): void {
@@ -754,7 +774,7 @@ export class TraceView {
 
   private pencilStyle(ctx: CanvasRenderingContext2D): void {
     ctx.strokeStyle = COLORS.pencil;
-    ctx.lineWidth = Math.max(4, this.scale * 0.05);
+    ctx.lineWidth = Math.max(4, this.ui * 0.05);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
   }
@@ -824,7 +844,7 @@ export class TraceView {
       // Where to carry on after lifting or leaving the path.
       const q = this.toScreen(t.head);
       ctx.beginPath();
-      ctx.arc(q.x, q.y, Math.max(12, this.scale * 0.09), 0, Math.PI * 2);
+      ctx.arc(q.x, q.y, Math.max(12, this.ui * 0.09), 0, Math.PI * 2);
       ctx.lineWidth = 4;
       ctx.strokeStyle = COLORS.head;
       ctx.stroke();
@@ -854,7 +874,7 @@ export class TraceView {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(6, this.scale * 0.07);
+    ctx.lineWidth = Math.max(6, this.ui * 0.07);
     ctx.strokeStyle = COLORS.demo;
     ctx.globalAlpha = 0.85;
     for (const [i, s] of strokes.entries()) {
@@ -877,7 +897,7 @@ export class TraceView {
       this.stopDemo();
       return;
     }
-    if (tip) drawDemoHand(ctx, this.toScreen(tip), Math.max(60, this.scale * 0.55), this.opts.settings.hand === 'left', this.opts.settings.handTone);
+    if (tip) drawDemoHand(ctx, this.toScreen(tip), Math.max(60, this.ui * 0.55), this.opts.settings.hand === 'left', this.opts.settings.handTone);
     this.schedule();
   }
 }

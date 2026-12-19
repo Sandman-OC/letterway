@@ -1,12 +1,19 @@
-// Journeys for dotted thirds writing lines, as asked: "two bold lines at the
-// top and bottom and within those lines, dotted horizontal lines around each
-// third". They are a Writing lines setting per child, dotted thirds unless the
-// OT picks plain lines, and worksheets start from the child's setting.
+// Journeys for dotted thirds writing lines, as asked: "Top line will now be a
+// blue staggered lines, filling underneath will be an incredibly light blue
+// filling, the second line down will be a green staggered line with a
+// incredibly light green filler underneath for that third, the line underneath
+// that will be a dark green bold line, and underneath it will be a light brown
+// filling underneath, and the bottom line will be brown staggered lines". They
+// are a Writing lines setting per child, dotted thirds unless the OT picks
+// plain lines, and worksheets start from the child's setting. The colours are
+// owned by test/lines.test.ts.
 import { expect, test, type Page } from '@playwright/test';
+import { DOTTED_THIRDS } from '../src/ui/writingLines.ts';
 import { addChild, afterDraw, chooseSetting, evidence, openCharacter, openOtArea } from './helpers.ts';
 
-const BOLD = [0x5b, 0x8f, 0xc7];
-const DOTS = [0x8f, 0xb8, 0xe3];
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const [TOP, BODY, BASE, BOTTOM] = DOTTED_THIRDS.lines.map((l) => rgb(l.colour)) as [number[], number[], number[], number[]];
+const FILLS = DOTTED_THIRDS.fills.map((f) => rgb(f.colour));
 /** The plain lines' colours: the solid baseline and the faint dashed top line. */
 const PLAIN_BASELINE = [0x9e, 0xc5, 0xea];
 const PLAIN_FAINT = [0xd4, 0xe4, 0xf4];
@@ -41,30 +48,63 @@ function runs(row: number[][], colour: number[]): number {
   return n;
 }
 
-test('the trace screen draws dotted thirds by default, and plain lines when the settings say so', async ({ page }) => {
+test('the trace screen draws the coloured thirds by default, and plain lines when the settings say so', async ({ page }) => {
   await page.goto('/');
-  await openCharacter(page, 'g');
-  for (const y of [2, -1]) {
+  // f uses all three thirds, so the view shows every line.
+  await openCharacter(page, 'f');
+  const base = await alongLine(page, 0);
+  expect(base.every((px) => near(px, BASE)), 'the baseline is solid dark green').toBe(true);
+  for (const [y, colour, name] of [[2, TOP, 'blue top'], [1, BODY, 'green body'], [-1, BOTTOM, 'brown bottom']] as const) {
+    // Dashes about 0.07 body units long with 0.05 gaps: some 10 in 300 px at f's size.
+    const dashes = runs(await alongLine(page, y), colour);
+    expect(dashes, `${name} line is dashed`).toBeGreaterThan(5);
+    expect(dashes, `${name} line is dashed`).toBeLessThan(16);
+  }
+  for (const [y, colour, name] of [[1.5, FILLS[0]!, 'light blue'], [0.5, FILLS[1]!, 'light green'], [-0.5, FILLS[2]!, 'light brown']] as const) {
     const row = await alongLine(page, y);
-    expect(row.every((px) => near(px, BOLD)), `bold line at ${y} is solid`).toBe(true);
+    expect(row.every((px) => near(px, colour)), `${name} fill at ${y}`).toBe(true);
   }
-  for (const y of [1, 0]) {
-    // About 12 px from dot to dot on this iPad at the big letter size: some 25 dots in 300 px.
-    const dots = runs(await alongLine(page, y), DOTS);
-    expect(dots, `dots at ${y}`).toBeGreaterThan(18);
-    expect(dots, `dots at ${y}`).toBeLessThan(32);
+  const paper = [0xff, 0xfd, 0xf7];
+  for (const y of [2.2, -1.15]) {
+    expect((await alongLine(page, y)).every((px) => near(px, paper)), `paper beyond the lines at ${y}`).toBe(true);
   }
-  await evidence(page, 'lines-trace-g-thirds');
+  await evidence(page, 'lines-trace-f-thirds');
 
   await page.getByRole('button', { name: 'Back' }).click();
   await chooseSetting(page, 'Writing lines', 'Plain lines');
-  await openCharacter(page, 'g');
+  await openCharacter(page, 'f');
   const baseline = await alongLine(page, 0);
   expect(baseline.every((px) => near(px, PLAIN_BASELINE)), 'plain baseline is solid').toBe(true);
   const top = await alongLine(page, 2);
   expect(runs(top, PLAIN_FAINT)).toBeGreaterThan(5);
-  expect(top.some((px) => near(px, BOLD))).toBe(false);
-  await evidence(page, 'lines-trace-g-plain');
+  expect(top.some((px) => near(px, TOP))).toBe(false);
+  expect((await alongLine(page, 0.5)).some((px) => near(px, FILLS[1]!)), 'no fills').toBe(false);
+  await evidence(page, 'lines-trace-f-plain');
+});
+
+/** The height on screen of the body third, from the baseline to the body line, in CSS pixels. */
+const bodyThird = (page: Page) => page.evaluate(() => window.__traceView!.clientLineY(0) - window.__traceView!.clientLineY(1));
+
+// "Want letter sizes to be much bigger. Happy to zoom into the lines ... (e.g.,
+// n will only cover the light green space". f uses every third, so it keeps
+// the size every letter had before the zoom.
+test('n is zoomed into its body third, at least twice the size of f, which shows every third as before', async ({ page }) => {
+  await page.goto('/');
+  await openCharacter(page, 'f');
+  await page.waitForFunction(() => window.__traceView !== undefined);
+  const whole = await bodyThird(page);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await openCharacter(page, 'n');
+  await page.waitForFunction(() => window.__traceView !== undefined);
+  await afterDraw(page);
+  const n = await bodyThird(page);
+  expect(n / whole, `n's body third ${n} px against f's ${whole} px`).toBeGreaterThanOrEqual(2);
+  // The top and bottom lines are cropped out: above n's view and below it.
+  const view = await page.locator('canvas.trace-base').boundingBox();
+  const [top, bottom] = await page.evaluate(() => [window.__traceView!.clientLineY(2), window.__traceView!.clientLineY(-1)]);
+  expect(top).toBeLessThan(view!.y);
+  expect(bottom).toBeGreaterThan(view!.y + view!.height);
+  await evidence(page, 'lines-trace-n-zoomed');
 });
 
 test("a child's worksheet starts with their writing lines, and its Lines choice changes the sheet", async ({ page }) => {
@@ -79,16 +119,18 @@ test("a child's worksheet starts with their writing lines, and its Lines choice 
   const lines = page.getByRole('group', { name: 'Lines', exact: true });
   await expect(lines.getByLabel('Plain lines')).toBeChecked();
   const preview = page.getByRole('img', { name: 'Worksheet page 1 of 1' });
-  const bold = preview.locator('line[stroke="#5b8fc7"]');
-  const dots = preview.locator('line[stroke="#8fb8e3"][stroke-linecap="round"]');
-  await expect(bold).toHaveCount(0);
-  await expect(dots).toHaveCount(0);
+  const blue = preview.locator(`line[stroke="${DOTTED_THIRDS.lines[0]!.colour}"]`);
+  const baseline = preview.locator(`line[stroke="${DOTTED_THIRDS.lines[2]!.colour}"]`);
+  const thirdsFills = preview.locator(DOTTED_THIRDS.fills.map((f) => `rect[fill="${f.colour}"]`).join(', '));
+  await expect(blue).toHaveCount(0);
+  await expect(thirdsFills).toHaveCount(0);
 
   await lines.getByText('Dotted thirds', { exact: true }).click();
   await expect(page.getByTestId('sheet-summary')).toHaveText('1 page, A4. Ready.');
-  // g alone: the model's lines and two writing rows, each with two bold lines and two dotted.
-  await expect(bold).toHaveCount(6);
-  await expect(dots).toHaveCount(6);
+  // g alone: the model's lines and two writing rows, each with four lines over three fills.
+  await expect(blue).toHaveCount(3);
+  await expect(baseline).toHaveCount(3);
+  await expect(thirdsFills).toHaveCount(9);
   await preview.scrollIntoViewIfNeeded();
   await evidence(page, 'lines-worksheet-thirds');
   if (process.env.E2E_EVIDENCE_DIR) await preview.screenshot({ path: `${process.env.E2E_EVIDENCE_DIR}/lines-sheet-g.png` });

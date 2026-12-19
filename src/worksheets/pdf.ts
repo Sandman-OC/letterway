@@ -32,6 +32,15 @@ function writable(font: PDFFont, text: string): string {
 
 function draw(page: PDFPage, item: SheetItem, fonts: { regular: PDFFont; bold: PDFFont }, pictures: Map<string, PDFImage>) {
   switch (item.kind) {
+    case 'rect':
+      page.drawRectangle({
+        x: item.from.x,
+        y: PAGE_HEIGHT - item.to.y,
+        width: item.to.x - item.from.x,
+        height: item.to.y - item.from.y,
+        color: colour(item.colour),
+      });
+      return;
     case 'line':
       page.drawLine({
         start: { x: item.from.x, y: PAGE_HEIGHT - item.from.y },

@@ -81,9 +81,13 @@ The child tracing flow (piece 3):
 - **5 stars** mode: five tracings of the same character in a row, each harder than the last:
   wide path with the model, medium, thin, the start dot only, then nothing until a touch misses
   the start. A run left part way carries on at the next star.
-- Writing lines: **Dotted thirds** (the default), with bold solid lines at the ascender top and
-  descender bottom and round dotted lines at the body top and baseline, as Victorian schools rule
-  handwriting books; or **Plain lines**. The check screen and the reports always draw dotted thirds.
+- Writing lines: **Dotted thirds** (the default), a coloured ruling: a blue dashed top line over a
+  very light blue third, a green dashed body line over a very light green third, a bold dark green
+  baseline over a light brown third, and a brown dashed bottom line; or **Plain lines**. The check
+  screen and the reports always draw dotted thirds; Road Trip draws the lines on its grass.
+- The trace screen zooms in on the thirds a letter or word uses: n fills the screen with its body
+  third, b and g show two thirds, and f and j all three. The path band, dots and pictures keep
+  their size on screen.
 - The rest of the tracing settings: letter size, easier key points (a wider band around each key
   point), draw only on the model (the trail lies on the model, or follows the finger), show the
   model, demo speed and saying letter names. The gear on the home and trace screens opens them.

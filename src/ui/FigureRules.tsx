@@ -7,24 +7,23 @@ import { DOTTED_THIRDS } from './writingLines.ts';
  * trace screen's lines do there.
  */
 export function FigureRules({ x, width }: { x: number; width: number }) {
-  const { boldColour, dotColour, bold, dotted, print } = DOTTED_THIRDS;
+  const { fills, lines, print } = DOTTED_THIRDS;
   return (
     <g data-lines="dotted-thirds">
-      {bold.map((y) => (
-        <line key={`bold-${y}`} x1={x} x2={x + width} y1={-y} y2={-y} className="rule" stroke={boldColour} strokeWidth={print.boldWidth} />
+      {fills.map((f) => (
+        <rect key={`fill-${f.top}`} className="rule" x={x} width={width} y={-f.top} height={f.top - f.bottom} fill={f.colour} />
       ))}
-      {dotted.map((y) => (
+      {lines.map((l) => (
         <line
-          key={`dots-${y}`}
+          key={`line-${l.y}`}
           x1={x}
           x2={x + width}
-          y1={-y}
-          y2={-y}
+          y1={-l.y}
+          y2={-l.y}
           className="rule"
-          stroke={dotColour}
-          strokeWidth={print.dotSize}
-          strokeDasharray={`0 ${print.dotGap}`}
-          strokeLinecap="round"
+          stroke={l.colour}
+          strokeWidth={l.bold ? print.boldWidth : print.lineWidth}
+          strokeDasharray={l.bold ? undefined : `${print.dash} ${print.gap}`}
         />
       ))}
     </g>

@@ -10,6 +10,7 @@ import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import type { Point } from '../src/engine/geometry.ts';
 import { parseFacts } from '../src/letters/facts.ts';
 import { VICTORIAN_LETTERS, type LetterVariant } from '../src/letters/victorian.ts';
+import { DOTTED_THIRDS } from '../src/ui/writingLines.ts';
 import { COLOURS, layoutWorksheet, MARGIN, type SheetItem, type Worksheet } from '../src/worksheets/layout.ts';
 import { worksheetPdf } from '../src/worksheets/pdf.ts';
 
@@ -38,6 +39,7 @@ function modelItems(sheet: Worksheet): SheetItem[] {
   const x = (i: SheetItem): number => {
     switch (i.kind) {
       case 'line':
+      case 'rect':
         return i.from.x;
       case 'path':
       case 'shape':
@@ -51,7 +53,7 @@ function modelItems(sheet: Worksheet): SheetItem[] {
   };
   // The heading sits above the first block and the footer on the bottom margin.
   const header = (i: SheetItem) => i.kind === 'text' && (i.at.y <= MARGIN + 45 || i.at.y >= A4.height - MARGIN - 1);
-  return page.items.filter((i) => x(i) < rowsLeft - 5 && !header(i) && i.kind !== 'line');
+  return page.items.filter((i) => x(i) < rowsLeft - 5 && !header(i) && i.kind !== 'line' && i.kind !== 'rect');
 }
 
 const near = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) < 0.01;
@@ -109,7 +111,7 @@ test('everything on every page stays inside the margins of an A4 page', () => {
       for (const page of sheet.pages) {
         for (const item of page.items) {
           const points =
-            item.kind === 'line'
+            item.kind === 'line' || item.kind === 'rect'
               ? [item.from, item.to]
               : item.kind === 'path' || item.kind === 'shape'
                 ? item.points
@@ -139,38 +141,60 @@ test('large lines fit three letters a page and small lines five, in the order gi
   assert.equal(sheet.pages[0]!.items.filter((i) => i.kind === 'picture').length, 0, 'no pictures when they are off');
 });
 
-// Dotted thirds, as asked: "two bold lines at the top and bottom and within
-// those lines, dotted horizontal lines around each third". The weights are the
-// ones approved on the preview: bold 0.4 mm, dots 0.4 mm every 1.4 mm on a
-// large sheet, and lines 24 mm deep on a large sheet and 18 mm on a small one.
-test('dotted thirds rows have bold lines top and bottom, round dots between, 24 mm and 18 mm deep', () => {
+// Dotted thirds on worksheets: the rows keep the depths of the dotted thirds
+// books Victorian schools use, 24 mm on a large sheet and 18 mm on a small one,
+// and draw the coloured lines and fills test/lines.test.ts owns, full width.
+// Weights in print: lines 0.4 mm, dashes 2 mm with 1.4 mm gaps, baseline 0.8 mm
+// on a large sheet.
+test('dotted thirds rows are 24 mm and 18 mm deep, with the coloured lines over their thirds\' fills', () => {
   const mm = (pt: number) => (pt / 72) * 25.4;
+  type Line = Extract<SheetItem, { kind: 'line' }>;
+  type Rect = Extract<SheetItem, { kind: 'rect' }>;
   for (const [size, depth, scale] of [['large', 24, 1], ['small', 18, 0.75]] as const) {
     const sheet = layoutWorksheet({ chars: ['g'], variant: VARIANTS[0]!, size, lines: 'dotted-thirds', pictures: false, name: '' });
-    const rowLines = sheet.pages[0]!.items.filter((i): i is Extract<SheetItem, { kind: 'line' }> => i.kind === 'line' && i.to.x > A4.width - MARGIN - 1);
+    const items = sheet.pages[0]!.items;
+    const inRows = (i: SheetItem) => (i.kind === 'line' || i.kind === 'rect') && i.to.x > A4.width - MARGIN - 1;
+    const rowLines = items.filter((i): i is Line => i.kind === 'line' && inRows(i));
+    const rowFills = items.filter((i): i is Rect => i.kind === 'rect' && inRows(i));
     assert.equal(rowLines.length, 8, `${size}: two rows of four lines`);
+    assert.equal(rowFills.length, 6, `${size}: two rows of three fills`);
     const row = rowLines.slice(0, 4).sort((a, b) => a.from.y - b.from.y);
-    const [top, bodyTop, base, bottom] = row;
+    const [top, , , bottom] = row;
     assert.ok(Math.abs(mm(bottom!.from.y - top!.from.y) - depth) < 0.01, `${size}: ${mm(bottom!.from.y - top!.from.y)} mm deep`);
     // Each third is a third of the depth.
     for (let k = 1; k < 4; k++) assert.ok(Math.abs(mm(row[k]!.from.y - row[k - 1]!.from.y) - depth / 3) < 0.01);
-    for (const bold of [top!, bottom!]) {
-      assert.equal(bold.colour, '#5b8fc7');
-      assert.equal(bold.dash, undefined, 'bold lines are solid');
-      assert.ok(Math.abs(mm(bold.width) - 0.4 * scale) < 0.01, `${size} bold ${mm(bold.width)} mm`);
-    }
-    for (const dots of [bodyTop!, base!]) {
-      assert.equal(dots.colour, '#8fb8e3');
-      assert.equal(dots.round, true, 'round caps make each zero-length dash a dot');
-      assert.equal(dots.dash![0], 0);
-      assert.ok(Math.abs(mm(dots.dash![1]) - 1.4 * scale) < 0.01, `${size} dots every ${mm(dots.dash![1])} mm`);
-      assert.ok(Math.abs(mm(dots.width) - 0.4 * scale) < 0.01, `${size} dot ${mm(dots.width)} mm`);
+    row.forEach((line, k) => {
+      const want = DOTTED_THIRDS.lines[k]!;
+      assert.equal(line.colour, want.colour, `${size} line ${k}`);
+      if (want.bold) {
+        assert.equal(line.dash, undefined, 'the baseline is solid');
+        assert.ok(Math.abs(mm(line.width) - 0.8 * scale) < 0.01, `${size} baseline ${mm(line.width)} mm`);
+      } else {
+        assert.ok(Math.abs(mm(line.dash![0]) - 2 * scale) < 0.01, `${size} dashes ${mm(line.dash![0])} mm`);
+        assert.ok(Math.abs(mm(line.dash![1]) - 1.4 * scale) < 0.01, `${size} gaps ${mm(line.dash![1])} mm`);
+        assert.ok(Math.abs(mm(line.width) - 0.4 * scale) < 0.01, `${size} line ${mm(line.width)} mm`);
+      }
+    });
+    // Each fill spans its third, from the line above it to the line below, as wide as the lines.
+    const fills = rowFills.slice(0, 3).sort((a, b) => a.from.y - b.from.y);
+    fills.forEach((f, k) => {
+      assert.equal(f.colour, DOTTED_THIRDS.fills[k]!.colour);
+      assert.ok(Math.abs(f.from.y - row[k]!.from.y) < 0.01 && Math.abs(f.to.y - row[k + 1]!.from.y) < 0.01, `${size} fill ${k}`);
+      assert.ok(Math.abs(f.from.x - top!.from.x) < 0.01 && Math.abs(f.to.x - top!.to.x) < 0.01, `${size} fill ${k} full width`);
+    });
+    // A fill is drawn before any letter on it, so it never covers one.
+    for (const f of rowFills) {
+      const inside = (q: Point) => q.x >= f.from.x && q.x <= f.to.x && q.y >= f.from.y && q.y <= f.to.y;
+      const before = items.slice(0, items.indexOf(f));
+      assert.ok(before.every((i) => i.kind !== 'path' || !i.points.some(inside)), `${size}: no letter under a fill`);
     }
   }
-  // Plain lines keep the earlier look: dashed lines with a solid baseline, and no dots.
+  // Plain lines keep the earlier look: dashed lines with a solid baseline, and no fills.
   const plain = layoutWorksheet({ chars: ['g'], variant: VARIANTS[0]!, size: 'large', lines: 'plain', pictures: false, name: '' });
-  const plainLines = plain.pages[0]!.items.filter((i): i is Extract<SheetItem, { kind: 'line' }> => i.kind === 'line');
-  assert.ok(plainLines.length > 0 && plainLines.every((l) => !l.round && l.colour !== '#5b8fc7'));
+  const plainItems = plain.pages[0]!.items;
+  const thirdsColours = new Set<string>(DOTTED_THIRDS.lines.map((l) => l.colour));
+  assert.ok(plainItems.every((i) => i.kind !== 'rect'));
+  assert.ok(plainItems.filter((i) => i.kind === 'line').every((l) => l.kind === 'line' && !thirdsColours.has(l.colour)));
 });
 
 test("the PDF is A4, one page per sheet page, with the child's picture, whatever script the name is in", async () => {
