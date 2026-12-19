@@ -1,4 +1,5 @@
 import { APP_NAME } from '../app.ts';
+import { PATH_WIDTHS } from '../engine/tracer.ts';
 import { readProgress } from '../play/stars.ts';
 import { attemptPrefix, GUEST, readAttempts, type Attempt } from '../reports/attempt.ts';
 import { DEFAULT_SETTINGS, GAME_TIMES, ROUND_LENGTHS, type GameTime, type RoundLength, type Settings } from '../settings.ts';
@@ -164,7 +165,7 @@ const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' 
 function readSettings(raw: unknown): Settings {
   const s = isRecord(raw) ? raw : {};
   return {
-    pathWidth: pick(s.pathWidth, ['wide', 'medium', 'thin'], DEFAULT_SETTINGS.pathWidth),
+    pathWidth: pick(s.pathWidth, PATH_WIDTHS, DEFAULT_SETTINGS.pathWidth),
     offPath: pick(s.offPath, ['stay', 'last-key', 'start'], DEFAULT_SETTINGS.offPath),
     trail: pick(s.trail, ['pictures', 'stickers', 'pencil', 'pen'], DEFAULT_SETTINGS.trail),
     stickers: pick(s.stickers, ['stars', 'hearts', 'flowers', 'sea'], DEFAULT_SETTINGS.stickers),
@@ -175,6 +176,9 @@ function readSettings(raw: unknown): Settings {
     easyKeys: flag(s.easyKeys, DEFAULT_SETTINGS.easyKeys),
     drawOnModel: flag(s.drawOnModel, DEFAULT_SETTINGS.drawOnModel),
     showModel: flag(s.showModel, DEFAULT_SETTINGS.showModel),
+    showBand: flag(s.showBand, DEFAULT_SETTINGS.showBand),
+    guideLine: pick(s.guideLine, ['thin', 'medium', 'thick', 'extra-thick'], DEFAULT_SETTINGS.guideLine),
+    thirdsColour: flag(s.thirdsColour, DEFAULT_SETTINGS.thirdsColour),
     demoSpeed: pick(s.demoSpeed, ['slow', 'normal', 'fast'], DEFAULT_SETTINGS.demoSpeed),
     handTone: pick(s.handTone, ['light', 'medium', 'tan', 'brown', 'dark'], DEFAULT_SETTINGS.handTone),
     sayNames: flag(s.sayNames, DEFAULT_SETTINGS.sayNames),

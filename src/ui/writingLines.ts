@@ -45,6 +45,12 @@ export const DOTTED_THIRDS = {
   print: { boldWidth: 0.1, lineWidth: 0.05, dash: 0.25, gap: 0.175 },
 } as const;
 
+/**
+ * With Colours on the thirds off, the trace view draws the same four lines,
+ * dashed and bold as above, all in this grey and with no fills.
+ */
+export const THIRDS_GREY = '#868c98';
+
 /** The trace view's whole box, in body units: descender to ascender plus margins. */
 export const BOX_TOP = 2.3;
 export const BOX_BOTTOM = -1.2;

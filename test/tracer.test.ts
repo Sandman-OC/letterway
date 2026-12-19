@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { distance, type Point } from '../src/engine/geometry.ts';
-import { Tracer, type OffPathRule, type TraceEvent, type TraceOptions } from '../src/engine/tracer.ts';
+import { HALF_WIDTH, Tracer, type OffPathRule, type TraceEvent, type TraceOptions } from '../src/engine/tracer.ts';
 import { findLetter, VICTORIAN_LETTERS } from '../src/letters/victorian.ts';
 import { SHAPES } from '../src/letters/shapes.ts';
+import { BOX_BOTTOM, BOX_TOP, thirdsWindow } from '../src/ui/writingLines.ts';
 
 const WIDE: TraceOptions = { pathWidth: 'wide', offPath: 'stay' };
 
@@ -17,9 +18,9 @@ function tracer(char: string, options: TraceOptions = WIDE): Tracer {
 /**
  * A hand following the current stroke from its head: positions about 0.03
  * body units apart (a finger at 120 Hz on a letter 200 pixels tall) and up to
- * 0.04 off the centre line, the wobble of a careful child.
+ * `wobble` (0.04 unless given) off the centre line, the wobble of a careful child.
  */
-function followStroke(t: Tracer, untilArc = Infinity): TraceEvent[] {
+function followStroke(t: Tracer, untilArc = Infinity, wobble = 0.04): TraceEvent[] {
   const stroke = t.stroke!;
   const events: TraceEvent[] = [];
   const startIndex = Math.round(t.progress / 0.01);
@@ -28,8 +29,8 @@ function followStroke(t: Tracer, untilArc = Infinity): TraceEvent[] {
   for (let i = startIndex + 3; i < stroke.points.length; i += 3) {
     if (stroke.arc[i]! > untilArc) break;
     const p = stroke.points[i]!;
-    const wobble = 0.04 * Math.sin(i / 7);
-    events.push(...t.move({ x: p.x + wobble, y: p.y - wobble / 2 }));
+    const off = wobble * Math.sin(i / 7);
+    events.push(...t.move({ x: p.x + off, y: p.y - off / 2 }));
     if (finished(events)) return events;
   }
   if (untilArc === Infinity) events.push(...t.move(stroke.points[stroke.points.length - 1]!));
@@ -192,6 +193,62 @@ for (const variant of [
     }
   });
 }
+
+// The path width in five steps, from the ask for "customisable thickness" of
+// the guide: the narrowest and the widest band must both let a careful hand
+// finish every character. A zoomed view narrows the band and the hand's wobble
+// alike in body units, so the unzoomed case stands for every zoom. The hand
+// wobbles the same share of the band as the usual careful hand does on the
+// thin path: an OT picks the narrowest path for a steadier hand.
+for (const pathWidth of ['extra-thin', 'extra-wide'] as const) {
+  const wobble = 0.04 * Math.min(1, HALF_WIDTH[pathWidth] / HALF_WIDTH.thin);
+  test(`every character can be traced stroke by stroke on the ${pathWidth} path`, () => {
+    for (const base of VICTORIAN_LETTERS) {
+      const t = new Tracer(base, { pathWidth, offPath: 'stay' });
+      for (let i = 0; i < base.strokes.length; i++) {
+        const events = followStroke(t, Infinity, wobble);
+        assert.ok(!events.some((e) => e.type === 'off-path'), `${base.char} stroke ${i + 1} stays on the path`);
+        assert.ok(finished(events), `${base.char} stroke ${i + 1} finishes`);
+      }
+      assert.equal(t.done, true, `${base.char} is done`);
+    }
+  });
+}
+
+// The trace view zooms each letter into the thirds it uses and narrows the band
+// in body units to keep its width on screen. A careful hand's wobble shrinks the
+// same way, but the letter's shape does not: where a stroke turns back along its
+// own line (h, k, m, w, U, W, 9) the way back lay nearest the hand before the
+// turn, and progress jumped past it. Each zoom here is the deepest the view gives.
+test('every character can be traced on the thin path at its own zoom, with the wobble a careful hand has on screen', () => {
+  for (const base of VICTORIAN_LETTERS) {
+    const ys = new Tracer(base, WIDE).strokes.flatMap((s) => s.points.map((p) => p.y));
+    const view = thirdsWindow(ys);
+    const zoom = (BOX_TOP - BOX_BOTTOM) / (view.top - view.bottom);
+    const t = new Tracer(base, { pathWidth: 'thin', offPath: 'stay' });
+    t.bandScale = zoom;
+    for (let i = 0; i < base.strokes.length; i++) {
+      const events = followStroke(t, Infinity, 0.04 / zoom);
+      assert.ok(!events.some((e) => e.type === 'off-path'), `${base.char} at ${zoom.toFixed(2)} times, stroke ${i + 1} stays on the path`);
+      assert.ok(finished(events), `${base.char} stroke ${i + 1} finishes`);
+    }
+    assert.equal(t.done, true, `${base.char} is done`);
+  }
+});
+
+test('the extra thin path rejects a hand the thin path accepts, and the extra wide path accepts one the wide path rejects', () => {
+  // b's stem runs straight down x = 0.27 from y = 2.0 (see the drift test above).
+  // Half widths: extra thin 0.055, thin 0.09, wide 0.22, extra wide 0.3.
+  const drift = (pathWidth: TraceOptions['pathWidth'], off: number) => {
+    const t = tracer('b', { pathWidth, offPath: 'stay' });
+    t.down({ x: 0.3, y: 2.0 });
+    return t.move({ x: 0.27 + off, y: 1.8 }).some((e) => e.type === 'off-path');
+  };
+  assert.equal(drift('thin', 0.07), false);
+  assert.equal(drift('extra-thin', 0.07), true);
+  assert.equal(drift('wide', 0.26), true);
+  assert.equal(drift('extra-wide', 0.26), false);
+});
 
 test('easier key points let a corner be rounded off that the usual band refuses', () => {
   // PLAN.md lists "easier key points" among the OT's settings. The square's

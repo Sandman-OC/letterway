@@ -154,3 +154,36 @@ export function nearestInWindow(
   }
   return { index: best, dist: bestDist };
 }
+
+/**
+ * Like nearestInWindow, but where the window holds samples within `reach(i)`
+ * of `p`, the nearest of the first unbroken run of them along the stroke. Where
+ * a stroke goes back up or down its own line (h's stem into its arch, m, w, d),
+ * both ways lie close to the hand near the turn; the overall nearest can be on
+ * the way back, which would jump progress past the turn and leave the hand
+ * behind it, off the path. The first run is the part the hand is on.
+ */
+export function nearestInFirstRun(
+  stroke: SampledStroke,
+  p: Point,
+  from: number,
+  to: number,
+  reach: (index: number) => number,
+): { index: number; dist: number } {
+  const i0 = indexAt(stroke, from);
+  const i1 = indexAt(stroke, to);
+  let best = -1;
+  let bestDist = Infinity;
+  for (let i = i0; i <= i1; i++) {
+    const d = distance(stroke.points[i]!, p);
+    if (d <= reach(i)) {
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    } else if (best >= 0) {
+      break;
+    }
+  }
+  return best >= 0 ? { index: best, dist: bestDist } : nearestInWindow(stroke, p, from, to);
+}

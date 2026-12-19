@@ -8,7 +8,7 @@
 // plain lines, and worksheets start from the child's setting. The colours are
 // owned by test/lines.test.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { DOTTED_THIRDS } from '../src/ui/writingLines.ts';
+import { DOTTED_THIRDS, THIRDS_GREY } from '../src/ui/writingLines.ts';
 import { addChild, afterDraw, chooseSetting, evidence, openCharacter, openOtArea } from './helpers.ts';
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -80,6 +80,24 @@ test('the trace screen draws the coloured thirds by default, and plain lines whe
   expect(top.some((px) => near(px, TOP))).toBe(false);
   expect((await alongLine(page, 0.5)).some((px) => near(px, FILLS[1]!)), 'no fills').toBe(false);
   await evidence(page, 'lines-trace-f-plain');
+});
+
+// Asked of the coloured thirds: "Is there an option to turn colouring on and
+// off? If not, please add it". Off keeps the thirds' lines, dashed and bold, in grey.
+test('Colours on the thirds off draws the same lines in grey with no fills', async ({ page }) => {
+  await page.goto('/');
+  await chooseSetting(page, 'Colours on the thirds', 'Off');
+  await openCharacter(page, 'f');
+  const grey = rgb(THIRDS_GREY);
+  expect((await alongLine(page, 0)).every((px) => near(px, grey)), 'the baseline is solid grey').toBe(true);
+  for (const y of [2, 1, -1]) {
+    const row = await alongLine(page, y);
+    expect(runs(row, grey), `the line at ${y} is dashed`).toBeGreaterThan(5);
+    for (const colour of [TOP, BODY, BOTTOM]) expect(row.some((px) => near(px, colour))).toBe(false);
+  }
+  const paper = [0xff, 0xfd, 0xf7];
+  for (const y of [1.5, 0.5, -0.5]) expect((await alongLine(page, y)).every((px) => near(px, paper)), `no fill at ${y}`).toBe(true);
+  await evidence(page, 'lines-trace-f-thirds-grey');
 });
 
 /** The height on screen of the body third, from the baseline to the body line, in CSS pixels. */

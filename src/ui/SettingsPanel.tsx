@@ -1,7 +1,7 @@
 import type { OffPathRule, PathWidth } from '../engine/tracer.ts';
 import type { Hand, LetterForm } from '../letters/victorian.ts';
 import { STICKER_SETS, type StickerSet } from '../art/stickers.ts';
-import type { DemoSpeed, LetterSize, PlayMode, Settings, Spoken, StrokeTips, TrailKind } from '../settings.ts';
+import type { DemoSpeed, GuideLine, LetterSize, PlayMode, Settings, Spoken, StrokeTips, TrailKind } from '../settings.ts';
 import type { HandTone } from './demoHand.ts';
 import type { WritingLines } from './writingLines.ts';
 
@@ -11,9 +11,18 @@ interface Choice<T extends string> {
 }
 
 const WIDTHS: Choice<PathWidth>[] = [
+  { value: 'extra-wide', label: 'Extra wide' },
   { value: 'wide', label: 'Wide' },
   { value: 'medium', label: 'Medium' },
   { value: 'thin', label: 'Thin' },
+  { value: 'extra-thin', label: 'Extra thin' },
+];
+
+const GUIDE_LINES: Choice<GuideLine>[] = [
+  { value: 'thin', label: 'Thin' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'thick', label: 'Thick' },
+  { value: 'extra-thick', label: 'Extra thick' },
 ];
 
 const OFF_PATH: Choice<OffPathRule>[] = [
@@ -128,7 +137,7 @@ interface PanelProps {
 
 export function SettingsPanel({ settings, onChange, showLock = false }: PanelProps) {
   const set = <K extends keyof Settings>(key: K) => (value: Settings[K]) => onChange({ ...settings, [key]: value });
-  const toggle = (key: 'easyKeys' | 'drawOnModel' | 'showModel' | 'sayNames' | 'effects' | 'offPathSound' | 'locked') => ({
+  const toggle = (key: 'easyKeys' | 'drawOnModel' | 'showModel' | 'showBand' | 'thirdsColour' | 'sayNames' | 'effects' | 'offPathSound' | 'locked') => ({
     value: (settings[key] ? 'on' : 'off') as Switch,
     onChange: (v: Switch) => onChange({ ...settings, [key]: v === 'on' }),
   });
@@ -137,7 +146,10 @@ export function SettingsPanel({ settings, onChange, showLock = false }: PanelPro
       <Group name="mode" legend="Mode" choices={MODES} value={settings.mode} onChange={set('mode')} />
       <Group name="size" legend="Letter size" choices={SIZES} value={settings.size} onChange={set('size')} />
       <Group name="writingLines" legend="Writing lines" choices={LINES} value={settings.writingLines} onChange={set('writingLines')} />
+      {settings.writingLines === 'dotted-thirds' && <Group name="thirdsColour" legend="Colours on the thirds" choices={ON_OFF} {...toggle('thirdsColour')} />}
       <Group name="pathWidth" legend="Path width" choices={WIDTHS} value={settings.pathWidth} onChange={set('pathWidth')} />
+      <Group name="showBand" legend="Blue band" choices={ON_OFF} {...toggle('showBand')} />
+      <Group name="guideLine" legend="Guide line" choices={GUIDE_LINES} value={settings.guideLine} onChange={set('guideLine')} />
       <Group name="offPath" legend="Going off the path" choices={OFF_PATH} value={settings.offPath} onChange={set('offPath')} />
       <Group name="trail" legend="Trail" choices={TRAILS} value={settings.trail} onChange={set('trail')} />
       {settings.trail === 'stickers' && <Group name="stickers" legend="Stickers" choices={STICKERS} value={settings.stickers} onChange={set('stickers')} />}
@@ -155,7 +167,7 @@ export function SettingsPanel({ settings, onChange, showLock = false }: PanelPro
       <Group name="hand" legend="Formations" choices={HANDS} value={settings.hand} onChange={set('hand')} />
       {showLock && <Group name="locked" legend="Settings panel" choices={LOCK} {...toggle('locked')} />}
       {settings.mode === 'five-stars' && (
-        <p className="hint">5 stars: five tracings in a row, each harder: wide path, medium, thin, start dots only, then the model hidden. Path width and Show the model apply in Normal mode.</p>
+        <p className="hint">5 stars: five tracings in a row, each harder: wide path, medium, thin, start dots only, then the model hidden. Path width and Show the model apply in Normal mode; Blue band and Guide line apply in both.</p>
       )}
     </section>
   );

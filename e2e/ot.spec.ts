@@ -144,7 +144,7 @@ test("a child's file moves them, with their task, settings and pictures, to anot
   await addChild(page, 'Ivy');
   await page.getByText('a', { exact: true }).click();
   await page.getByRole('button', { name: 'Set task' }).click();
-  await page.getByText('Thin').click();
+  await page.getByRole('group', { name: 'Path width', exact: true }).getByText('Thin', { exact: true }).click();
   await page.getByRole('button', { name: "Ivy's pictures" }).click();
   await page.getByTestId('choose-picture-a').setInputFiles(PICTURES.apple);
   await page.getByRole('button', { name: 'Back' }).click();
@@ -172,7 +172,7 @@ test("a child's file moves them, with their task, settings and pictures, to anot
   await expect(family.getByRole('button', { name: /^Sam/ })).toBeVisible();
   await family.getByRole('button', { name: /^Ivy/ }).click();
   await expect(family.getByTestId('task-summary')).toHaveText('a, once each. 0 of 1 done');
-  await expect(family.getByRole('radio', { name: 'Thin' })).toBeChecked();
+  await expect(family.getByRole('group', { name: 'Path width', exact: true }).getByRole('radio', { name: 'Thin', exact: true })).toBeChecked();
   await family.getByRole('button', { name: "Ivy's pictures" }).click();
   await expect(family.getByTestId('picture-tile-a')).toContainText('Own picture');
   await expect(family.getByTestId('picture-tile-t')).toContainText('Own picture');

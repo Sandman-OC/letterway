@@ -28,7 +28,7 @@ function outcome(a: Attempt): string {
 function details(a: Attempt): string[] {
   const out: string[] = [];
   if (a.star !== null) out.push(`5 stars, star ${a.star}`);
-  out.push(`${a.pathWidth} path`);
+  out.push(`${a.pathWidth.replace('-', ' ')} path`);
   if (a.guide === 'dots') out.push('start dot only');
   if (a.guide === 'none') out.push('model hidden');
   out.push(a.offPath === 0 ? 'stayed on the path' : `left the path ${plural(a.offPath, 'time', 'times')}`);

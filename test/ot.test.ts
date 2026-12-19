@@ -165,6 +165,32 @@ test('a backup saved before writing lines existed reads with dotted thirds', () 
   assert.equal(parseBackup(JSON.stringify(older)).profiles[0]!.settings.writingLines, 'dotted-thirds');
 });
 
+// The guide options asked for: "customisable thickness and options for
+// formatting the guide for the letters. So we could turn on and off the opaque
+// blue that surrounds the dotted line guide", and the coloured thirds turned
+// on and off. They are kept per child and travel in the child's file.
+test("a child's file carries the blue band, path width, guide line and thirds colour settings", () => {
+  const sam: Profile = {
+    ...leo,
+    settings: { ...DEFAULT_SETTINGS, showBand: false, pathWidth: 'extra-thin', guideLine: 'extra-thick', thirdsColour: false },
+  };
+  const read = parseBackup(encodeBackup(childBackup(sam, [], [], SAVED))).profiles[0]!.settings;
+  assert.equal(read.showBand, false);
+  assert.equal(read.pathWidth, 'extra-thin');
+  assert.equal(read.guideLine, 'extra-thick');
+  assert.equal(read.thirdsColour, false);
+});
+
+test('a backup saved before the guide options existed reads with the band shown, a thin guide line and coloured thirds', () => {
+  const older = JSON.parse(encodeBackup(childBackup(ivy, pictures, [], SAVED)));
+  for (const key of ['showBand', 'guideLine', 'thirdsColour']) delete older.profiles[0].settings[key];
+  older.profiles[0].settings.guideLine = 'enormous';
+  const read = parseBackup(JSON.stringify(older)).profiles[0]!.settings;
+  assert.equal(read.showBand, true);
+  assert.equal(read.guideLine, 'thin');
+  assert.equal(read.thirdsColour, true);
+});
+
 test('a backup saved before voice recordings existed reads with none', () => {
   const older = JSON.parse(encodeBackup(everythingBackup([leo], [], [], SAVED, undefined, clips)));
   delete older.clips;

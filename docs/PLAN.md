@@ -120,14 +120,17 @@ guide lines (baseline, body top, ascender top, descender bottom) and the style's
 4. Progress is the distance travelled along the stroke. The nearest point is searched only a short
    way ahead of the current progress, so a stroke that goes back over itself (h, b, m, n, p, d)
    or a loop (a, g) cannot be short-cut.
+   Within that window it takes the nearest point of the first stretch the hand is on, so
+   near a turn back along the same line the way back is not taken for the way there.
 5. Key points along each stroke must be passed in order. Leaving the path band does what the OT
    chose: stay in place, go back to the last key point, or go back to the start, with or
    without a sound.
-6. Reaching the red end dot finishes the stroke; the next stroke's start dot appears.
+6. Reaching the red end ring finishes the stroke; the next stroke's start dot appears.
 7. A finished character gives stars, a sound and, if switched on, a reward game.
 
-The OT's settings per child: size, path width (wide, medium, thin), trail (pictures, stickers or
-pencil), off-path rule, easier key points, draw only on the model, show the model, demo speed,
+The OT's settings per child: size, path width (extra wide, wide, medium, thin, extra thin), blue
+band, guide line thickness, coloured thirds, trail (pictures, stickers or pencil), off-path rule,
+easier key points, draw only on the model, show the model, demo speed,
 left-handed formations, and the five-step "5 stars" mode (wide path with model, medium, thin,
 start dots only, model hidden; the last two keep the medium path). In 5 stars mode a task's tracing
 counts only when all five stars are earned. The child's settings panel can be locked with the

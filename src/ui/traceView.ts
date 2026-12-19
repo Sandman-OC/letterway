@@ -5,12 +5,12 @@ import { Tracer, type TraceEvent } from '../engine/tracer.ts';
 import type { Traceable } from '../letters/victorian.ts';
 import type { Guide } from '../play/stars.ts';
 import { AttemptRecorder } from '../reports/attempt.ts';
-import type { LetterSize, Settings } from '../settings.ts';
+import type { GuideLine, LetterSize, Settings } from '../settings.ts';
 import { drawDemoHand } from './demoHand.ts';
 import { CueClock } from './strokePlay.ts';
 import type { DemoCue } from './tipTalk.ts';
 import { BUMP_MS, CONFETTI_MS, PARK_MS, ROAD, carLength, drawBump, drawCar, drawConfetti, drawFlag, drawHouse, drawStart, drawStop, houseSize, housePlace, parkingSpot } from './roadLook.ts';
-import { BOX_BOTTOM, BOX_TOP, DOTTED_THIRDS, thirdsWindow } from './writingLines.ts';
+import { BOX_BOTTOM, BOX_TOP, DOTTED_THIRDS, THIRDS_GREY, thirdsWindow } from './writingLines.ts';
 
 export interface TraceViewOptions {
   letter: Traceable;
@@ -61,7 +61,15 @@ const COLORS = {
   penOff: '#f4b6b0',
   head: '#2fa84f',
   demo: '#f08a24',
+  /** The arrows leading along the stroke: darker than the start dot, so they read over a light picture. */
+  arrow: '#1d7a3a',
 };
+
+/** The dotted guide line's width in unzoomed body units (see `ui`), per Guide line setting. */
+export const GUIDE_LINE_WIDTH: Record<GuideLine, number> = { thin: 0.02, medium: 0.035, thick: 0.05, 'extra-thick': 0.07 };
+
+/** At most this many arrows lead along the stroke ahead of the child. */
+export const MAX_ARROWS = 3;
 
 /** Where Road Trip's car is: at a start or carry-on point, driving, stopped off the road, or parked by the house. */
 export type CarState = 'waiting' | 'driving' | 'stopped' | 'parked';
@@ -539,8 +547,9 @@ export class TraceView {
     ctx.fillStyle = this.road ? ROAD.grass : COLORS.paper;
     ctx.fillRect(0, 0, w, this.host.clientHeight);
     const thirds = this.opts.settings.writingLines === 'dotted-thirds';
+    const colour = this.opts.settings.thirdsColour;
     // Road Trip keeps its grass: it draws the lines without the thirds' fills.
-    if (thirds && !this.road) {
+    if (thirds && colour && !this.road) {
       for (const f of DOTTED_THIRDS.fills) {
         const top = this.toScreen({ x: 0, y: f.top }).y;
         ctx.fillStyle = f.colour;
@@ -561,8 +570,9 @@ export class TraceView {
     if (thirds) {
       const { lines, screen } = DOTTED_THIRDS;
       for (const l of lines) {
-        if (l.bold) guide(l.y, l.colour, [], screen.boldWidth * this.scale);
-        else guide(l.y, l.colour, [screen.dash * this.scale, screen.gap * this.scale], screen.lineWidth * this.scale);
+        const ink = colour ? l.colour : THIRDS_GREY;
+        if (l.bold) guide(l.y, ink, [], screen.boldWidth * this.scale);
+        else guide(l.y, ink, [screen.dash * this.scale, screen.gap * this.scale], screen.lineWidth * this.scale);
       }
     } else {
       guide(2, COLORS.guideFaint, [10, 8], 2);
@@ -582,18 +592,24 @@ export class TraceView {
       return;
     }
     if (show === 'model') {
-      const band = 2 * t.halfWidth * this.scale;
-      t.strokes.forEach((s, i) => {
-        this.path(ctx, s);
-        ctx.lineWidth = band;
-        const current = i === t.strokeIndex;
-        ctx.strokeStyle = i < t.strokeIndex ? COLORS.bandDone : current && t.phase === 'off' ? COLORS.bandOff : COLORS.band;
-        ctx.stroke();
-      });
+      // Hidden, the band still decides when the finger has left the path: the tracer never sees this setting.
+      if (this.opts.settings.showBand) {
+        const band = 2 * t.halfWidth * this.scale;
+        t.strokes.forEach((s, i) => {
+          this.path(ctx, s);
+          ctx.lineWidth = band;
+          const current = i === t.strokeIndex;
+          ctx.strokeStyle = i < t.strokeIndex ? COLORS.bandDone : current && t.phase === 'off' ? COLORS.bandOff : COLORS.band;
+          ctx.stroke();
+        });
+      }
+      const line = GUIDE_LINE_WIDTH[this.opts.settings.guideLine] * this.ui;
+      // Round caps reach half the width past each end of a dash, so the gap grows with the line to stay open.
+      const dash = 0.03 * this.ui + line;
       t.strokes.forEach((s) => {
         this.path(ctx, s);
-        ctx.lineWidth = Math.max(2, this.ui * 0.02);
-        ctx.setLineDash([this.ui * 0.05, this.ui * 0.05]);
+        ctx.lineWidth = Math.max(2, line);
+        ctx.setLineDash([dash, dash]);
         ctx.strokeStyle = COLORS.model;
         ctx.stroke();
       });
@@ -604,10 +620,9 @@ export class TraceView {
     if (!s) return;
     if (show === 'none' && !this.hint) return;
     const r = Math.max(10, this.ui * 0.075);
-    if (show === 'model') this.dot(ctx, s.points[s.points.length - 1]!, r, COLORS.end);
+    // The arrows and the end ring are on the tip layer, above the trail (drawDirections).
     if (t.progress === 0) {
       this.dot(ctx, s.points[0]!, r * 1.15, COLORS.start);
-      if (show === 'model') this.arrow(ctx, s);
       if (t.strokes.length > 1) {
         const q = this.toScreen(s.points[0]!);
         ctx.fillStyle = COLORS.pencil;
@@ -735,7 +750,70 @@ export class TraceView {
     drawCar(ctx, at, angle, len);
   }
 
-  /** A small arrowhead a short way along the stroke, showing which way to go. */
+  /**
+   * Arrows along the part of stroke `s` still to trace, and a ring on its end.
+   * They are drawn on the tip layer, so the trail never covers them. Arrows sit
+   * at fixed places along the stroke; each one goes once the child's progress
+   * reaches it, and the next one along takes its turn, up to MAX_ARROWS at once.
+   */
+  private drawDirections(ctx: CanvasRenderingContext2D, s: SampledStroke, progress: number): void {
+    const size = Math.max(14, this.ui * 0.11);
+    // Spacing in body units: three arrow lengths apart on screen at any zoom.
+    const every = (size * 3.2) / this.scale;
+    // A short step either side of the arrow gives its heading, in body units.
+    const step = Math.min(0.03, every * 0.2);
+    let shown = 0;
+    for (let at = every * 0.6; at < s.length - every * 0.4 && shown < MAX_ARROWS; at += every) {
+      // Half a spacing ahead of the child keeps the nearest arrow clear of the carry-on ring.
+      if (at <= progress + every * 0.5) continue;
+      shown++;
+      const a = this.toScreen(pointAt(s, at - step));
+      const b = this.toScreen(pointAt(s, at + step));
+      const q = this.toScreen(pointAt(s, at));
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+      ctx.beginPath();
+      ctx.moveTo(size * 0.65, 0);
+      ctx.lineTo(-size * 0.55, -size * 0.6);
+      ctx.lineTo(-size * 0.2, 0);
+      ctx.lineTo(-size * 0.55, size * 0.6);
+      ctx.closePath();
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(3, size * 0.22);
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.fillStyle = COLORS.arrow;
+      ctx.fill();
+      ctx.restore();
+    }
+    const start = this.toScreen(s.points[0]!);
+    const end = this.toScreen(s.points[s.points.length - 1]!);
+    const startR = Math.max(10, this.ui * 0.075) * 1.15;
+    const apart = Math.hypot(end.x - start.x, end.y - start.y);
+    let r = Math.max(12, this.ui * 0.09);
+    ctx.lineWidth = Math.max(4, r * 0.38);
+    // A dot (on i and j) is placed on its own start dot, and a closed shape (o, a circle) ends where it
+    // began: the ring then circles the start dot, hollow, so the dot under it can still be seen and touched.
+    const onStart = progress === 0 && apart < startR + r;
+    if (onStart) r = apart + startR + ctx.lineWidth;
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, r, 0, Math.PI * 2);
+    if (!onStart) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.fill();
+    }
+    ctx.strokeStyle = COLORS.end;
+    ctx.stroke();
+    if (!onStart) {
+      ctx.beginPath();
+      ctx.arc(end.x, end.y, r * 0.32, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.end;
+      ctx.fill();
+    }
+  }
+
+  /** A small arrowhead a short way along the stroke, showing which way to go (Road Trip's road). */
   private arrow(ctx: CanvasRenderingContext2D, s: SampledStroke): void {
     const at = Math.min(0.32, s.length * 0.45);
     const a = this.toScreen(pointAt(s, at - 0.04));
@@ -944,6 +1022,8 @@ export class TraceView {
       ctx.strokeStyle = COLORS.head;
       ctx.stroke();
     }
+    // Last, so the end ring stays whole where a lift near the end puts the carry-on ring beside it.
+    if (!this.road && !this.opts.freeDraw && this.guide === 'model' && !this.demoPlaying && t.stroke) this.drawDirections(ctx, t.stroke, t.progress);
   }
 
   /** When each demo stroke begins, then when the last one ends, in seconds (see drawDemo). */

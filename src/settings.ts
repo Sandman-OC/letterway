@@ -16,6 +16,8 @@ export type LetterSize = 'big' | 'medium' | 'small';
 export type DemoSpeed = 'slow' | 'normal' | 'fast';
 /** Each character's stroke tip (letters/tips.ts): said with the demo and shown in a strip, shown only, or neither. */
 export type StrokeTips = 'say' | 'show' | 'off';
+/** How thick the dotted guide line down the middle of the path is drawn. */
+export type GuideLine = 'thin' | 'medium' | 'thick' | 'extra-thick';
 /** Normal tracing, or "5 stars": five tracings in a row, each harder (see play/fiveStars.ts). */
 export type PlayMode = 'normal' | 'five-stars';
 /** How long a reward game lasts, in seconds; null plays until the child taps All done. */
@@ -42,6 +44,14 @@ export interface Settings {
   drawOnModel: boolean;
   /** The path and dotted model are shown; off, only the start dot is. */
   showModel: boolean;
+  /**
+   * The light blue band around the dotted guide line is drawn. Off, only the
+   * guide line shows; the band still decides when the finger has left the path.
+   */
+  showBand: boolean;
+  guideLine: GuideLine;
+  /** Dotted thirds take their colours and fills; off, the same lines are drawn in one grey on plain paper. */
+  thirdsColour: boolean;
   demoSpeed: DemoSpeed;
   handTone: HandTone;
   /** The device's voice says each character's name when it opens. */
@@ -75,6 +85,9 @@ export const DEFAULT_SETTINGS: Settings = {
   easyKeys: false,
   drawOnModel: true,
   showModel: true,
+  showBand: true,
+  guideLine: 'thin',
+  thirdsColour: true,
   demoSpeed: 'normal',
   handTone: 'light',
   sayNames: true,

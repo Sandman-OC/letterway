@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 219 unit tests and 102 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 225 unit tests and 108 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -53,14 +53,21 @@ The tracing engine and app shell (piece 1 of the plan) and the Victorian letters
   before) and the **left-handed** formations the guide allows, chosen under Letter form
   and Formations in the tracing settings.
 - The tracing rules: start only at the green start dot, follow the stroke without short-cuts,
-  pass its key points in order, and finish at the red end dot. Going off the path does what is
+  pass its key points in order, and finish at the red end ring. Going off the path does what is
   chosen: stay where they are, go back to the last key point, or go back to the start. The dot on
   i and j is placed with a tap.
-- Path width (wide, medium, thin) and trail: pictures or stickers, stamped close together so the
-  trail grows as one smooth line under the finger; a pencil line; or a **Pen line**, a thin line
-  drawn exactly where the finger or Apple Pencil went, so every small wobble shows. The pen line
-  is thicker where the Pencil presses harder, and a part drawn off the path shows pale red until
-  the next touch.
+- While the model shows, up to three green arrows lead along the next part of the stroke, each
+  gone once the child passes it, and a red ring marks the stroke's end. Both are drawn above the
+  trail, so pictures never cover them. Road Trip keeps its stop sign, and 5 stars mode hides them
+  with the model at stars 4 and 5.
+- Path width (extra wide, wide, medium, thin, extra thin) and trail: pictures or stickers, stamped
+  close together so the trail grows as one smooth line under the finger; a pencil line; or a
+  **Pen line**, a thin line drawn exactly where the finger or Apple Pencil went, so every small
+  wobble shows. The pen line is thicker where the Pencil presses harder, and a part drawn off the
+  path shows pale red until the next touch.
+- **Blue band** turns off the light blue band around the dotted guide line; the band's edge still
+  counts as leaving the path. **Guide line** draws the dotted line thin, medium, thick or extra
+  thick.
 - The chosen picture for each letter, repeated along the trail and kept on the device.
 - **Check the letters**, under the home screen's grown-ups row: the OT's check screen. Each character plays its strokes in order beside
   its row of the facts document, and her tick stays on the device. **Print check sheet** prints
@@ -89,6 +96,7 @@ The child tracing flow (piece 3):
   very light blue third, a green dashed body line over a very light green third, a bold dark green
   baseline over a light brown third, and a brown dashed bottom line; or **Plain lines**. The check
   screen and the reports always draw dotted thirds; Road Trip draws the lines on its grass.
+  **Colours on the thirds** Off draws the same dashed and bold lines in grey, with no fills.
 - The trace screen zooms in on the thirds a letter or word uses: n fills the screen with its body
   third, b and g show two thirds, and f and j all three. The path band, dots and pictures keep
   their size on screen.

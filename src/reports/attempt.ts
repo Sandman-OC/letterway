@@ -1,4 +1,4 @@
-import type { PathWidth } from '../engine/tracer.ts';
+import { PATH_WIDTHS, type PathWidth } from '../engine/tracer.ts';
 import type { Hand, LetterForm } from '../letters/victorian.ts';
 import type { Guide } from '../play/stars.ts';
 
@@ -244,7 +244,7 @@ export function readAttempts(raw: unknown, owners: Set<string>): Attempt[] {
       form: oneOf(r.form, ['unjoined', 'joined'], 'unjoined'),
       hand: oneOf(r.hand, ['right', 'left'], 'right'),
       star,
-      pathWidth: oneOf(r.pathWidth, ['wide', 'medium', 'thin'], 'wide'),
+      pathWidth: oneOf(r.pathWidth, PATH_WIDTHS, 'wide'),
       guide: oneOf(r.guide, ['model', 'dots', 'none'], 'model'),
       offPath: count(r.offPath),
       missedStarts: count(r.missedStarts),

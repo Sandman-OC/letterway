@@ -1,6 +1,6 @@
 import {
   distance,
-  nearestInWindow,
+  nearestInFirstRun,
   pointAt,
   sampleStroke,
   type Point,
@@ -8,7 +8,8 @@ import {
 } from './geometry.ts';
 import type { Traceable } from '../letters/victorian.ts';
 
-export type PathWidth = 'wide' | 'medium' | 'thin';
+export type PathWidth = 'extra-wide' | 'wide' | 'medium' | 'thin' | 'extra-thin';
+export const PATH_WIDTHS: readonly PathWidth[] = ['extra-wide', 'wide', 'medium', 'thin', 'extra-thin'];
 /** What leaving the path band does (PLAN.md, "How tracing works", rule 5). */
 export type OffPathRule = 'stay' | 'last-key' | 'start';
 
@@ -21,9 +22,11 @@ export interface TraceOptions {
 
 /** Half the path band's width, in body units. */
 export const HALF_WIDTH: Record<PathWidth, number> = {
+  'extra-wide': 0.3,
   wide: 0.22,
   medium: 0.15,
   thin: 0.09,
+  'extra-thin': 0.055,
 };
 
 /**
@@ -159,7 +162,7 @@ export class Tracer {
 
   private step(q: Point): TraceEvent[] {
     const stroke = this.stroke!;
-    const near = nearestInWindow(stroke, q, this.progress - LOOK_BACK, this.progress + LOOK_AHEAD);
+    const near = nearestInFirstRun(stroke, q, this.progress - LOOK_BACK, this.progress + LOOK_AHEAD, (i) => this.bandAt(stroke, stroke.arc[i]!));
     if (near.dist > this.bandAt(stroke, stroke.arc[near.index]!)) return [this.leavePath()];
     const carriesOn = this.joined[this.strokeIndex + 1] === true;
     const s = stroke.arc[near.index]!;

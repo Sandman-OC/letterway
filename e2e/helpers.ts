@@ -353,7 +353,7 @@ export function spoken(page: Page): Promise<string[]> {
 }
 
 /** How many pixels of one layer are within `within` (summed over red, green and blue) of colour `rgb`. */
-export async function layerPixelsNear(page: Page, layer: 'trail' | 'tip', rgb: [number, number, number], within = 24): Promise<number> {
+export async function layerPixelsNear(page: Page, layer: 'base' | 'trail' | 'tip', rgb: [number, number, number], within = 24): Promise<number> {
   await afterDraw(page);
   return page.evaluate(
     ({ layer, rgb, within }) => {
