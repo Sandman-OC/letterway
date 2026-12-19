@@ -1,6 +1,6 @@
 import { indexAt, pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
 import type { Metrics } from '../engine/metrics.ts';
-import { finishedTrailStamps, PEN_WIDTH, penWidthFactor, trailSpacing, trailStamps } from '../engine/trail.ts';
+import { finishedTrailStamps, PEN_WIDTHS, penWidthFactor, trailSpacing, trailStamps } from '../engine/trail.ts';
 import { Tracer, type TraceEvent } from '../engine/tracer.ts';
 import type { Traceable } from '../letters/victorian.ts';
 import type { Guide } from '../play/stars.ts';
@@ -10,7 +10,7 @@ import { drawDemoHand } from './demoHand.ts';
 import { CueClock } from './strokePlay.ts';
 import type { DemoCue } from './tipTalk.ts';
 import { BUMP_MS, CONFETTI_MS, PARK_MS, ROAD, carLength, drawBump, drawCar, drawConfetti, drawFlag, drawHouse, drawStart, drawStop, houseSize, housePlace, parkingSpot } from './roadLook.ts';
-import { BOX_BOTTOM, BOX_TOP, DOTTED_THIRDS, THIRDS_GREY, thirdsWindow } from './writingLines.ts';
+import { BOX_BOTTOM, BOX_TOP, DOTTED_THIRDS, FILL_STRENGTH, THIRDS_GREY, fillColour, thirdsWindow } from './writingLines.ts';
 
 export interface TraceViewOptions {
   letter: Traceable;
@@ -39,7 +39,7 @@ interface PencilPoint {
 /** One pointer sample of the pen line, exactly where the hand was. */
 interface PenPoint {
   p: Point;
-  /** Times PEN_WIDTH, from the Pencil's pressure. */
+  /** Times the pen's width, from the Pencil's pressure. */
   width: number;
   stroke: number;
   progress: number;
@@ -550,9 +550,10 @@ export class TraceView {
     const colour = this.opts.settings.thirdsColour;
     // Road Trip keeps its grass: it draws the lines without the thirds' fills.
     if (thirds && colour && !this.road) {
+      const strength = FILL_STRENGTH[this.opts.settings.fillStrength];
       for (const f of DOTTED_THIRDS.fills) {
         const top = this.toScreen({ x: 0, y: f.top }).y;
-        ctx.fillStyle = f.colour;
+        ctx.fillStyle = fillColour(f.colour, strength);
         ctx.fillRect(0, top, w, this.toScreen({ x: 0, y: f.bottom }).y - top);
       }
     }
@@ -863,7 +864,7 @@ export class TraceView {
       return;
     }
     const size = this.stampSize();
-    const spacing = trailSpacing(size, this.scale);
+    const spacing = trailSpacing(size, this.scale, this.opts.settings.pictureSpacing);
     const stickers = this.opts.settings.trail === 'stickers' ? this.opts.stickers : undefined;
     // `stroke` and `n` pick the sticker, so a redrawn trail gets the same stickers in the same places.
     const stamp = (p: Point, stroke: number, n: number) => {
@@ -938,7 +939,7 @@ export class TraceView {
   private drawPen(ctx: CanvasRenderingContext2D): void {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    const base = this.ui * PEN_WIDTH;
+    const base = this.ui * PEN_WIDTHS[this.opts.settings.penThickness];
     const segments = (run: PenPoint[], from: number) => {
       if (run.length === 1 && from === 0) {
         const q = run[0]!;

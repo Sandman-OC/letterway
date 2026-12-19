@@ -191,6 +191,28 @@ test('a backup saved before the guide options existed reads with the band shown,
   assert.equal(read.thirdsColour, true);
 });
 
+// "keep spacing between images as it was. Make the background colours ...
+// and the pen thickness for the free drawing thicker. Feel free to make all
+// this customisable": Picture spacing, Colour fills and Pen thickness are kept
+// per child and travel in the child's file.
+test("a child's file carries the picture spacing, colour fills and pen thickness settings", () => {
+  const sam: Profile = { ...leo, settings: { ...DEFAULT_SETTINGS, pictureSpacing: 'spread', fillStrength: 'light', penThickness: 'extra-thick' } };
+  const read = parseBackup(encodeBackup(childBackup(sam, [], [], SAVED))).profiles[0]!.settings;
+  assert.equal(read.pictureSpacing, 'spread');
+  assert.equal(read.fillStrength, 'light');
+  assert.equal(read.penThickness, 'extra-thick');
+});
+
+test('a backup saved before those settings existed reads with normal spacing, dark fills and a medium pen', () => {
+  const older = JSON.parse(encodeBackup(childBackup(ivy, pictures, [], SAVED)));
+  for (const key of ['pictureSpacing', 'fillStrength', 'penThickness']) delete older.profiles[0].settings[key];
+  older.profiles[0].settings.penThickness = 'enormous';
+  const read = parseBackup(JSON.stringify(older)).profiles[0]!.settings;
+  assert.equal(read.pictureSpacing, 'normal');
+  assert.equal(read.fillStrength, 'dark');
+  assert.equal(read.penThickness, 'medium');
+});
+
 test('a backup saved before voice recordings existed reads with none', () => {
   const older = JSON.parse(encodeBackup(everythingBackup([leo], [], [], SAVED, undefined, clips)));
   delete older.clips;

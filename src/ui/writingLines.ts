@@ -51,6 +51,27 @@ export const DOTTED_THIRDS = {
  */
 export const THIRDS_GREY = '#868c98';
 
+/** How strongly the trace view fills the thirds: a tracing setting. */
+export type FillStrength = 'light' | 'medium' | 'dark';
+
+/**
+ * How many times further from white each third's fill is drawn than its
+ * colour in DOTTED_THIRDS. Light is those colours, the very light fills first
+ * asked for; medium and dark were asked for later, so the light path band
+ * stands out more clearly against the thirds. Worksheets and the check and
+ * report figures keep the light fills.
+ */
+export const FILL_STRENGTH: Record<FillStrength, number> = { light: 1, medium: 2, dark: 3 };
+
+/** `colour` (#rrggbb) taken `strength` times as far from white, each channel stopping at 0. */
+export function fillColour(colour: string, strength: number): string {
+  const channel = (i: number) => {
+    const v = 255 - strength * (255 - parseInt(colour.slice(i, i + 2), 16));
+    return Math.max(0, Math.round(v)).toString(16).padStart(2, '0');
+  };
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
 /** The trace view's whole box, in body units: descender to ascender plus margins. */
 export const BOX_TOP = 2.3;
 export const BOX_BOTTOM = -1.2;

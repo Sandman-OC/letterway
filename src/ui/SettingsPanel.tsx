@@ -1,9 +1,10 @@
 import type { OffPathRule, PathWidth } from '../engine/tracer.ts';
+import type { PenThickness, PictureSpacing } from '../engine/trail.ts';
 import type { Hand, LetterForm } from '../letters/victorian.ts';
 import { STICKER_SETS, type StickerSet } from '../art/stickers.ts';
 import type { DemoSpeed, GuideLine, LetterSize, PlayMode, Settings, Spoken, StrokeTips, TrailKind } from '../settings.ts';
 import type { HandTone } from './demoHand.ts';
-import type { WritingLines } from './writingLines.ts';
+import type { FillStrength, WritingLines } from './writingLines.ts';
 
 interface Choice<T extends string> {
   value: T;
@@ -38,6 +39,19 @@ const TRAILS: Choice<TrailKind>[] = [
   { value: 'pen', label: 'Pen line' },
 ];
 
+const SPACINGS: Choice<PictureSpacing>[] = [
+  { value: 'close', label: 'Close together' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'spread', label: 'Spread out' },
+];
+
+const PEN_THICKNESSES: Choice<PenThickness>[] = [
+  { value: 'thin', label: 'Thin' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'thick', label: 'Thick' },
+  { value: 'extra-thick', label: 'Extra thick' },
+];
+
 const FORMS: Choice<LetterForm>[] = [
   { value: 'unjoined', label: 'Unjoined' },
   { value: 'joined', label: 'Joined' },
@@ -62,6 +76,12 @@ const SIZES: Choice<LetterSize>[] = [
 const LINES: Choice<WritingLines>[] = [
   { value: 'dotted-thirds', label: 'Dotted thirds' },
   { value: 'plain', label: 'Plain lines' },
+];
+
+const FILLS: Choice<FillStrength>[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'dark', label: 'Dark' },
 ];
 
 const SPEEDS: Choice<DemoSpeed>[] = [
@@ -147,12 +167,19 @@ export function SettingsPanel({ settings, onChange, showLock = false }: PanelPro
       <Group name="size" legend="Letter size" choices={SIZES} value={settings.size} onChange={set('size')} />
       <Group name="writingLines" legend="Writing lines" choices={LINES} value={settings.writingLines} onChange={set('writingLines')} />
       {settings.writingLines === 'dotted-thirds' && <Group name="thirdsColour" legend="Colours on the thirds" choices={ON_OFF} {...toggle('thirdsColour')} />}
+      {settings.writingLines === 'dotted-thirds' && settings.thirdsColour && (
+        <Group name="fillStrength" legend="Colour fills" choices={FILLS} value={settings.fillStrength} onChange={set('fillStrength')} />
+      )}
       <Group name="pathWidth" legend="Path width" choices={WIDTHS} value={settings.pathWidth} onChange={set('pathWidth')} />
       <Group name="showBand" legend="Blue band" choices={ON_OFF} {...toggle('showBand')} />
       <Group name="guideLine" legend="Guide line" choices={GUIDE_LINES} value={settings.guideLine} onChange={set('guideLine')} />
       <Group name="offPath" legend="Going off the path" choices={OFF_PATH} value={settings.offPath} onChange={set('offPath')} />
       <Group name="trail" legend="Trail" choices={TRAILS} value={settings.trail} onChange={set('trail')} />
       {settings.trail === 'stickers' && <Group name="stickers" legend="Stickers" choices={STICKERS} value={settings.stickers} onChange={set('stickers')} />}
+      {(settings.trail === 'pictures' || settings.trail === 'stickers') && (
+        <Group name="pictureSpacing" legend="Picture spacing" choices={SPACINGS} value={settings.pictureSpacing} onChange={set('pictureSpacing')} />
+      )}
+      {settings.trail === 'pen' && <Group name="penThickness" legend="Pen thickness" choices={PEN_THICKNESSES} value={settings.penThickness} onChange={set('penThickness')} />}
       <Group name="easyKeys" legend="Easier key points" choices={ON_OFF} {...toggle('easyKeys')} />
       <Group name="drawOnModel" legend="Draw only on the model" choices={ON_OFF} {...toggle('drawOnModel')} />
       <Group name="showModel" legend="Show the model" choices={ON_OFF} {...toggle('showModel')} />

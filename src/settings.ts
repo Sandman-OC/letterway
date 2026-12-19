@@ -1,8 +1,9 @@
 import type { OffPathRule, PathWidth } from './engine/tracer.ts';
+import type { PenThickness, PictureSpacing } from './engine/trail.ts';
 import type { StickerSet } from './art/stickers.ts';
 import type { Hand, LetterForm } from './letters/victorian.ts';
 import type { HandTone } from './ui/demoHand.ts';
-import type { WritingLines } from './ui/writingLines.ts';
+import type { FillStrength, WritingLines } from './ui/writingLines.ts';
 
 /**
  * What the child's hand leaves behind: pictures or stickers along the path, a
@@ -33,11 +34,16 @@ export interface Settings {
   trail: TrailKind;
   /** The sticker set the trail uses when the trail is stickers. */
   stickers: StickerSet;
+  /** How far apart pictures and stickers are stamped along the trail. */
+  pictureSpacing: PictureSpacing;
+  penThickness: PenThickness;
   form: LetterForm;
   hand: Hand;
   size: LetterSize;
   /** The lines the letter sits on: dotted thirds, or the plain lines. */
   writingLines: WritingLines;
+  /** How strongly the trace view fills the dotted thirds. */
+  fillStrength: FillStrength;
   /** Corners and the end dot accept a looser line. */
   easyKeys: boolean;
   /** The trail is laid on the model's centre line; off, it follows the finger. The pen line always follows it. */
@@ -78,10 +84,13 @@ export const DEFAULT_SETTINGS: Settings = {
   offPath: 'stay',
   trail: 'pictures',
   stickers: 'stars',
+  pictureSpacing: 'normal',
+  penThickness: 'medium',
   form: 'unjoined',
   hand: 'right',
   size: 'big',
   writingLines: 'dotted-thirds',
+  fillStrength: 'dark',
   easyKeys: false,
   drawOnModel: true,
   showModel: true,

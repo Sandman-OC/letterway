@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { sampleStroke } from '../src/engine/geometry.ts';
 import { findLetter, type CharacterDef } from '../src/letters/victorian.ts';
 import { findWord } from '../src/letters/words.ts';
-import { DOTTED_THIRDS, thirdsWindow } from '../src/ui/writingLines.ts';
+import { DOTTED_THIRDS, FILL_STRENGTH, fillColour, thirdsWindow } from '../src/ui/writingLines.ts';
 
 test('dotted thirds: blue dashed top, green dashed body line, bold dark green baseline, brown dashed bottom', () => {
   assert.deepEqual(
@@ -37,6 +37,17 @@ test('dotted thirds fill light blue under the top line, light green under the bo
       [0, -1, '#f3e6d2'],
     ],
   );
+});
+
+// Later: "I want the colour fills darker, so there's more contrast and the
+// path to write is clearer ... Feel free to make all this customisable". The
+// trace view's Colour fills draw each third two (Medium) or three (Dark) times
+// as far from white as the light fills above; Light keeps them.
+test('Colour fills: Light keeps the light fills, Medium and Dark take each two and three times as far from white', () => {
+  const at = (strength: keyof typeof FILL_STRENGTH) => DOTTED_THIRDS.fills.map((f) => fillColour(f.colour, FILL_STRENGTH[strength]));
+  assert.deepEqual(at('light'), ['#eef5fd', '#eef8ec', '#f3e6d2']);
+  assert.deepEqual(at('medium'), ['#ddebfb', '#ddf1d9', '#e7cda5']);
+  assert.deepEqual(at('dark'), ['#cce1f9', '#cceac6', '#dbb478']);
 });
 
 const ys = (c: Pick<CharacterDef, 'strokes'>) => c.strokes.flatMap((s) => sampleStroke(s).points.map((p) => p.y));

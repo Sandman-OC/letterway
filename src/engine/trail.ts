@@ -1,30 +1,39 @@
 // Where the child's picture (or sticker) repeats along the trail while tracing.
 import { distance, type Point } from './geometry.ts';
 
-/**
- * Distance from one picture's centre to the next, in picture widths. An eighth
- * of a picture, so each new one appears right under the finger and the trail
- * grows as one smooth line rather than in steps that pile up crookedly.
- */
-export const TRAIL_SPACING = 0.12;
+/** How far apart the trail's pictures or stickers are stamped: a tracing setting. */
+export type PictureSpacing = 'close' | 'normal' | 'spread';
 
 /**
- * The least distance between pictures, in CSS pixels. Below it, a thin path at
- * the small size would stamp a picture for every few pixels the finger moves,
- * more drawing than the line gains in smoothness.
+ * Distance from one picture's centre to the next, in picture widths, and the
+ * least distance in CSS pixels, which keeps small pictures at the small letter
+ * size from stamping in slivers or for every few pixels the finger moves.
+ * - normal: under half a picture, so each new one appears close behind the
+ *   finger and the trail reads as one unbroken line.
+ * - close: an eighth of a picture, so the trail grows as one smooth ribbon
+ *   right under the finger.
+ * - spread: a whole picture, so each one shows whole beside the last.
  */
-export const MIN_TRAIL_SPACING_PX = 6;
+export const PICTURE_SPACING: Record<PictureSpacing, { widths: number; minPx: number }> = {
+  close: { widths: 0.12, minPx: 6 },
+  normal: { widths: 0.425, minPx: 20 },
+  spread: { widths: 1, minPx: 20 },
+};
+
+/** How thick the pen line draws: a tracing setting. */
+export type PenThickness = 'thin' | 'medium' | 'thick' | 'extra-thick';
 
 /**
  * The pen line's width in body units of the unzoomed view (the trace view's
- * `ui`): about 4 pixels at the big size on an iPad Pro 11, 218 pixels to the unit.
+ * `ui`). At the big size on an iPad Pro 11, 218 pixels to the unit, they are
+ * about 4, 8, 12 and 16 pixels.
  */
-export const PEN_WIDTH = 0.0183;
+export const PEN_WIDTHS: Record<PenThickness, number> = { thin: 0.0183, medium: 0.0367, thick: 0.055, 'extra-thick': 0.0733 };
 
 /**
  * How much wider or thinner the pen line draws for one pointer sample: Apple
- * Pencil pressure (0 to 1) runs it from half to one and a half times
- * `PEN_WIDTH`. A finger or mouse reports no real pressure, so it draws steady.
+ * Pencil pressure (0 to 1) runs it from half to one and a half times its
+ * width. A finger or mouse reports no real pressure, so it draws steady.
  */
 export function penWidthFactor(pointerType: string, pressure: number): number {
   if (pointerType !== 'pen') return 1;
@@ -32,8 +41,9 @@ export function penWidthFactor(pointerType: string, pressure: number): number {
 }
 
 /** The distance between pictures in body units, for pictures `size` pixels wide drawn `scale` pixels to the body unit. */
-export function trailSpacing(size: number, scale: number): number {
-  return Math.max(size * TRAIL_SPACING, MIN_TRAIL_SPACING_PX) / scale;
+export function trailSpacing(size: number, scale: number, choice: PictureSpacing): number {
+  const { widths, minPx } = PICTURE_SPACING[choice];
+  return Math.max(size * widths, minPx) / scale;
 }
 
 /**

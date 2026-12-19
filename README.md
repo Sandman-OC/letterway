@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 225 unit tests and 108 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 230 unit tests and 111 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -61,10 +61,11 @@ The tracing engine and app shell (piece 1 of the plan) and the Victorian letters
   trail, so pictures never cover them. Road Trip keeps its stop sign, and 5 stars mode hides them
   with the model at stars 4 and 5.
 - Path width (extra wide, wide, medium, thin, extra thin) and trail: pictures or stickers, stamped
-  close together so the trail grows as one smooth line under the finger; a pencil line; or a
-  **Pen line**, a thin line drawn exactly where the finger or Apple Pencil went, so every small
-  wobble shows. The pen line is thicker where the Pencil presses harder, and a part drawn off the
-  path shows pale red until the next touch.
+  under half a picture apart so the trail reads as one line (**Picture spacing**: Close together,
+  Normal or Spread out); a pencil line; or a **Pen line**, drawn exactly where the finger or Apple
+  Pencil went, so every small wobble shows. **Pen thickness** sets it thin, medium (the default),
+  thick or extra thick. The pen line is thicker where the Pencil presses harder, and a part drawn
+  off the path shows pale red until the next touch.
 - **Blue band** turns off the light blue band around the dotted guide line; the band's edge still
   counts as leaving the path. **Guide line** draws the dotted line thin, medium, thick or extra
   thick.
@@ -93,10 +94,13 @@ The child tracing flow (piece 3):
   wide path with the model, medium, thin, the start dot only, then nothing until a touch misses
   the start. A run left part way carries on at the next star.
 - Writing lines: **Dotted thirds** (the default), a coloured ruling: a blue dashed top line over a
-  very light blue third, a green dashed body line over a very light green third, a bold dark green
+  light blue third, a green dashed body line over a light green third, a bold dark green
   baseline over a light brown third, and a brown dashed bottom line; or **Plain lines**. The check
   screen and the reports always draw dotted thirds; Road Trip draws the lines on its grass.
-  **Colours on the thirds** Off draws the same dashed and bold lines in grey, with no fills.
+  **Colours on the thirds** Off draws the same dashed and bold lines in grey, with no fills. With
+  colours on, **Colour fills** sets how strongly the trace screen fills the thirds: dark (the
+  default), so the pale path band stands out, medium or light. Worksheets and the check and report
+  figures keep the light fills.
 - The trace screen zooms in on the thirds a letter or word uses: n fills the screen with its body
   third, b and g show two thirds, and f and j all three. The path band, dots and pictures keep
   their size on screen.
