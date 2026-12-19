@@ -16,7 +16,10 @@ export const GUEST: AttemptOwner = 'guest';
 export interface PenLine {
   /** The letter's stroke (0-based) being traced when the touch landed or ran on into it. */
   stroke: number;
-  /** The touch landed on the start dot or the carry-on point, so the tracing counted it. */
+  /**
+   * The touch landed on the start dot or the carry-on point, so the tracing
+   * counted it. In free drawing every touch counts but a resting palm set aside.
+   */
   counted: boolean;
   /** x, y, t triples, flattened so a saved attempt stays small. */
   points: number[];

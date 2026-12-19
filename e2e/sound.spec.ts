@@ -119,6 +119,19 @@ test('effects play as a stroke starts, as it reaches its end dot and as the lett
   expect(await effects(page)).toEqual(['start', 'stroke', 'finish']);
 });
 
+// Free drawing, asked for as "free drawing, not committed to line path": a
+// stroke lifted part way and carried on resumes, as on the path, so its start
+// sound plays once.
+test('in free drawing a stroke lifted part way and carried on plays its start sound once', async ({ page }) => {
+  await recordSounds(page);
+  await page.goto('/');
+  await chooseSetting(page, 'Free drawing', 'Every tracing');
+  await openCharacter(page, 'a');
+  await traceA(page);
+  await expect(page.getByRole('status')).toContainText('Well done');
+  await expect.poll(() => effects(page)).toEqual(['start', 'finish']);
+});
+
 test('going off the path plays its own sound, which has its own switch', async ({ page }) => {
   await recordSounds(page);
   await page.goto('/');

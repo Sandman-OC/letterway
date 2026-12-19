@@ -510,14 +510,17 @@ export class TraceView {
     if (this.passed) return;
     // The first touch after a miss starts a fresh try; the missed one was kept when it was judged.
     if (this.review) this.endFreeTry();
-    // A touch carried on from where the last one lifted belongs to that stroke, as the recogniser rejoins it.
-    const n = drawnStrokes(this.opts.letter, [...this.drawn.map((run) => run.map((q) => q.p)), [p]]).length - 1;
+    // A touch carried on from where the last one lifted belongs to that stroke, as the recogniser rejoins it,
+    // and resumes it, as on the path, so the stroke's start sound plays once.
+    const before = this.drawn.map((run) => run.map((q) => q.p));
+    const n = drawnStrokes(this.opts.letter, [...before, [p]]).length - 1;
+    const resumed = n < drawnStrokes(this.opts.letter, before).length;
     const stroke = Math.min(this.strokeFor(n), this.tracer.strokes.length - 1);
     this.recorder.down(p.x, p.y, wallClock(e), stroke, true);
     this.drawn.push([{ p, width: penWidthFactor(e.pointerType, e.pressure), stroke, progress: 0, off: false }]);
     this.trailDirty = true;
     this.baseDirty = true;
-    this.handle([{ type: 'started', stroke }]);
+    this.handle([{ type: resumed ? 'resumed' : 'started', stroke }]);
   }
 
   /** Clears a judged try: its drawing, tip and review, and starts a new attempt for the report. */
