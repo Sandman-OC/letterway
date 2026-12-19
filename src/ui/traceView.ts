@@ -374,6 +374,23 @@ export class TraceView {
     return { x: (clientX - r.left - this.ox) / this.scale, y: (this.oy - (clientY - r.top)) / this.scale };
   }
 
+  /**
+   * The miss tip sits at the top of the surface, where a tall letter's start
+   * dot can be; it tells the child to start at that dot, so when it would
+   * cover the dot or its number it moves to the bottom.
+   */
+  private placeTip(): void {
+    const line = this.tipLine;
+    const s = this.tracer.strokes[0];
+    if (!line || line.hidden || !s) return;
+    line.classList.remove('free-tip-low');
+    const dot = this.clientPoint(s.points[0]!);
+    // The dot's radius (drawBase) times three takes in its number beside it.
+    const m = Math.max(10, this.ui * 0.075) * 1.15 * 3;
+    const b = line.getBoundingClientRect();
+    if (dot.x + m > b.left && dot.x - m < b.right && dot.y + m > b.top && dot.y - m < b.bottom) line.classList.add('free-tip-low');
+  }
+
   private resize(): void {
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
@@ -405,6 +422,7 @@ export class TraceView {
     this.baseDirty = true;
     this.trailDirty = true;
     this.draw();
+    this.placeTip();
   }
 
   private schedule(): void {
@@ -581,6 +599,7 @@ export class TraceView {
       if (this.tipLine) {
         this.tipLine.textContent = tip;
         this.tipLine.hidden = false;
+        this.placeTip();
       }
       if (settings.strokeTips === 'say') say(tip);
       this.baseDirty = true;
@@ -796,8 +815,8 @@ export class TraceView {
 
   /**
    * The stroke whose start dot shows: the stroke the child is on; in free
-   * drawing, the stroke to fix after a miss, else the next one to draw, and
-   * none once every stroke is drawn or the drawing matched.
+   * drawing, stroke 1 after a miss (the whole letter is drawn again), else the
+   * next one to draw, and none once every stroke is drawn or the drawing matched.
    */
   private startDotStroke(): number | null {
     const t = this.tracer;

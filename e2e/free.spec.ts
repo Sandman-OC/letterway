@@ -95,6 +95,8 @@ test('in 5 stars mode with free drawing at stars 4 and 5, a b drawn upward at st
   // The miss shows the model on the start-dots-only step: the band lies under the stroke's middle.
   const middle = (await strokePath(page, 0))[30]!;
   expect(await bandAt(page, middle)).toBe(true);
+  // The tip sends the child to the green dot at the top of b's stem, so it must not cover it.
+  await expectTipClearOf(page, (await strokePath(page, 0))[0]!);
   await evidence(page, 'free-star-4-reversed-refused');
 
   // The next touch starts a fresh try, and b drawn the right way beside the model earns the star.
@@ -226,6 +228,7 @@ test('with free drawing on every tracing, a t whose crossbar goes the wrong way 
   const green = (rgb: number[]) => Math.abs(rgb[0]! - 0x2f) + Math.abs(rgb[1]! - 0xa8) + Math.abs(rgb[2]! - 0x4f) < 24;
   expect(green(await baseColour(page, (await strokePath(page, 0))[0]!))).toBe(true);
   expect(green(await baseColour(page, (await strokePath(page, 1))[0]!))).toBe(false);
+  await expectTipClearOf(page, (await strokePath(page, 0))[0]!);
   await evidence(page, 'free-t-crossbar-refused');
 
   await drawFreely(page, besideModel(recordedT));
@@ -251,6 +254,13 @@ test('with free drawing on every tracing, the pen line drawn beside the model ta
   expect(width, `${width} pixels`).toBeLessThan(17.5);
   await evidence(page, 'free-pen-extra-thick');
 });
+
+/** The miss tip's box keeps 40 px (the dot and its number) clear of page point `p`. */
+async function expectTipClearOf(page: Page, p: Point): Promise<void> {
+  const box = (await page.getByTestId('free-tip').boundingBox())!;
+  const covers = p.x + 40 > box.x && p.x - 40 < box.x + box.width && p.y + 40 > box.y && p.y - 40 < box.y + box.height;
+  expect(covers, `tip ${JSON.stringify(box)} over the dot at ${JSON.stringify(p)}`).toBe(false);
+}
 
 /** Whether the base layer under page point `p` is the path band's light blue. */
 async function bandAt(page: Page, p: Point): Promise<boolean> {

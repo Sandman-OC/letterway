@@ -272,6 +272,8 @@ button,
   top: 12px;
   transform: translateX(-50%);
   margin: 0;
+  /* Its own width, not the half of the surface left of centre, so a tip wraps only when it must. */
+  width: max-content;
   max-width: calc(100% - 32px);
   background: #fff;
   border: 3px solid #e0443a;
@@ -281,6 +283,11 @@ button,
   font-weight: 600;
   pointer-events: none;
   box-shadow: 0 6px 18px rgb(0 0 0 / 10%);
+}
+
+.free-tip.free-tip-low {
+  top: auto;
+  bottom: 12px;
 }
 
 .done {
