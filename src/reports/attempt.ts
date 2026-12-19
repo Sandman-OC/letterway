@@ -122,6 +122,11 @@ export class AttemptRecorder {
     this.lines.push(this.current);
   }
 
+  /** The touch in progress was a resting palm, not part of the letter: kept, but not counted. */
+  setAside(): void {
+    if (this.current) this.current.counted = false;
+  }
+
   up(x: number | null, y: number | null, now: number): void {
     if (!this.current) return;
     if (x !== null && y !== null) this.add(x, y, now, true);

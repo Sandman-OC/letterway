@@ -7,7 +7,6 @@ import {
   type SampledStroke,
 } from './geometry.ts';
 import type { Traceable } from '../letters/victorian.ts';
-import type { AttemptRecorder } from '../reports/attempt.ts';
 import type { Judgement } from './recognise.ts';
 
 export type PathWidth = 'extra-wide' | 'wide' | 'medium' | 'thin' | 'extra-thin';
@@ -61,11 +60,11 @@ export type TraceEvent =
   | { type: 'stroke-done'; stroke: number }
   | { type: 'letter-done' }
   /**
-   * Free drawing: the drawing was judged (engine/recognise.ts). `attempt` holds
-   * the touches judged; a miss leaves the next touch to start a fresh try, and
-   * a match is followed by 'letter-done'.
+   * Free drawing: the drawing was judged (engine/recognise.ts). The view's
+   * attempt still holds the touches judged; a miss leaves the next touch to
+   * start a fresh try, and a match is followed by 'letter-done'.
    */
-  | { type: 'judged'; judgement: Judgement; tip: string; attempt: AttemptRecorder };
+  | { type: 'judged'; judgement: Judgement };
 
 type Phase = 'waiting' | 'drawing' | 'off' | 'done';
 

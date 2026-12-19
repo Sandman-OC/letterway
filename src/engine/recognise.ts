@@ -44,8 +44,8 @@ export const MAX_SIZE = 1.3;
  * Tolerances in body units at the medium path width (5 stars steps 4 and 5).
  * They grow and shrink with the path width (see `tolerances`). Worked out on
  * the UJI Pen Characters samples in test/recognise.test.ts: a stroke started
- * within a third of a body height of its start dot, ending within about the
- * same of its end, and on average within a fifth of the model along the way.
+ * within 0.4 of a body height of its start dot, ending within 0.45 of its end,
+ * and on average within a fifth of a body height of the model along the way.
  */
 const BASE = { start: 0.4, end: 0.45, shape: 0.2, dot: 0.4 };
 const BASE_HALF_WIDTH = HALF_WIDTH.medium;
@@ -278,8 +278,9 @@ function centroid(points: readonly Point[]): Point {
 
 /**
  * Which drawn stroke each model stroke is: `pairs[i]` is the drawn stroke for
- * model stroke i. Every order is tried for a letter (at most four strokes);
- * a word, with too many orders, takes the best match for each stroke in turn.
+ * model stroke i. Every order is tried up to five strokes, a short word such
+ * as "it" included; past that there are too many orders, so each stroke in
+ * turn takes its best match.
  */
 function pairUp(drawn: Point[][], model: ModelStroke[]): number[] {
   const cost = model.map((m) => drawn.map((d) => pairCost(d, m)));
@@ -403,8 +404,9 @@ export function alikeChars(char: string): string[] {
 }
 
 /**
- * A short tip for the child after a miss, said and shown. Colour words are
- * left out, as the lines can be drawn in grey or plain.
+ * A short tip for the child after a miss, said and shown. It names the thirds
+ * by place (top line, bottom line), not colour, as the lines can be drawn in
+ * grey or plain; the start dot and end ring keep their colours either way.
  */
 export function freeTip(j: Judgement, letter: Traceable): string {
   if (j.ok || !j.problem) return '';

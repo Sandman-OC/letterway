@@ -12,7 +12,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterDraw, chooseSetting, drag, evidence, openCharacter, openLetterShow, openOtArea, strokePath, traceLetter, trailPixels, trailWidthAt } from './helpers.ts';
+import { afterDraw, chooseSetting, drag, evidence, openCharacter, openLetterShow, openOtArea, penDrag, strokePath, traceLetter, trailPixels, trailWidthAt } from './helpers.ts';
 
 interface Point {
   x: number;
@@ -166,6 +166,37 @@ test('with free drawing on every tracing, Letter Show counts a b drawn beside th
   const at = path[Math.round(path.length / 2)]!;
   await drag(page, [...path.slice(0, Math.round(path.length / 2)), { x: at.x + 220, y: at.y }]);
   await expect(host).toHaveAttribute('data-car', 'stopped');
+});
+
+// On an iPad a resting palm often lands before the Pencil; on the path it is a
+// missed start and the Pencil takes over. Free drawing sets it aside the same
+// way, and a b lifted part way and carried on is still one stroke.
+test('with free drawing on every tracing, a palm resting before the Pencil is set aside, and a b lifted and carried on is keyed as one stroke', async ({ page }) => {
+  await page.goto('/');
+  await chooseSetting(page, 'Free drawing', 'Every tracing');
+  await openCharacter(page, 'b');
+  await page.waitForFunction(() => window.__traceView !== undefined);
+  const palm = await page.evaluate(() => window.__traceView!.clientPoint({ x: -1.5, y: -0.5 }));
+  await page.evaluate((p) => {
+    const tip = document.querySelector<HTMLCanvasElement>('canvas.trace-tip')!;
+    // A sent pointer is not one the browser tracks, so capturing it throws NotFoundError.
+    tip.setPointerCapture = () => undefined;
+    tip.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true }));
+  }, palm);
+  for (const t of besideModel(recordedB)) {
+    await penDrag(page, await page.evaluate((pts) => pts.map((p) => window.__traceView!.clientPoint(p)), t), 0.5);
+  }
+  await expect(page.getByRole('status')).toContainText('Well done');
+  await expect(page.getByTestId('trace-host')).toHaveAttribute('data-judged', 'match');
+
+  await page.getByRole('status').getByRole('button', { name: 'Choose another' }).click();
+  await openOtArea(page);
+  await page.getByRole('button', { name: 'Report for tracing with no child chosen' }).click();
+  await page.getByRole('group', { name: 'Lower case' }).getByRole('button', { name: /^b: / }).click();
+  const tracings = page.getByRole('region', { name: 'Tracings of b' });
+  await tracings.getByRole('button', { name: 'Replay' }).first().click();
+  await expect(tracings.locator('.line-key li')).toHaveText(['Missed the start of stroke 1', 'Stroke 1', 'Stroke 1']);
+  await evidence(page, 'free-palm-report');
 });
 
 // Free drawing's pen asked to be thicker and customisable: it draws at the

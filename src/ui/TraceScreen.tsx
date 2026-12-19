@@ -197,8 +197,8 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
         if (e.type === 'judged') {
           judged = e.judgement;
           if (!e.judgement.ok) {
-            missed = e.attempt;
-            keep(toAttempt(e.attempt, false, ctx, e.judgement));
+            missed = v.attempt;
+            keep(toAttempt(v.attempt, false, ctx, e.judgement));
           }
         }
         if (e.type !== 'letter-done') return;

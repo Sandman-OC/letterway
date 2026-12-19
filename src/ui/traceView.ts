@@ -420,6 +420,13 @@ export class TraceView {
       // A resting palm often lands before the Pencil. The Pencil takes over;
       // any other second touch is ignored.
       if (!(e.pointerType === 'pen' && this.activeType !== 'pen')) return;
+      // In free drawing the palm's touch was taken as a stroke; set it aside, as
+      // a palm on the path is a missed start. After a match no touch was kept.
+      if (this.freeDrawing && !this.passed) {
+        this.recorder.setAside();
+        this.drawn.pop();
+        this.trailDirty = true;
+      }
       this.recorder.up(null, null, wallClock(e));
       this.tracer.up();
     }
@@ -458,7 +465,8 @@ export class TraceView {
       } else if (this.freeDrawing) {
         if (this.passed) continue;
         this.recorder.move(p.x, p.y, wallClock(s));
-        this.drawn[this.drawn.length - 1]?.push({ p, width: penWidthFactor(s.pointerType, s.pressure), stroke: this.drawn.length - 1, progress: 0, off: false });
+        const run = this.drawn[this.drawn.length - 1];
+        run?.push({ p, width: penWidthFactor(s.pointerType, s.pressure), stroke: run[0]!.stroke, progress: 0, off: false });
       } else {
         this.recorder.move(p.x, p.y, wallClock(s));
         const events = this.tracer.move(p);
@@ -502,12 +510,14 @@ export class TraceView {
     if (this.passed) return;
     // The first touch after a miss starts a fresh try; the missed one was kept when it was judged.
     if (this.review) this.endFreeTry();
-    const n = this.drawn.length;
-    this.recorder.down(p.x, p.y, wallClock(e), n, true);
-    this.drawn.push([{ p, width: penWidthFactor(e.pointerType, e.pressure), stroke: n, progress: 0, off: false }]);
+    // A touch carried on from where the last one lifted belongs to that stroke, as the recogniser rejoins it.
+    const n = drawnStrokes(this.opts.letter, [...this.drawn.map((run) => run.map((q) => q.p)), [p]]).length - 1;
+    const stroke = Math.min(this.strokeFor(n), this.tracer.strokes.length - 1);
+    this.recorder.down(p.x, p.y, wallClock(e), stroke, true);
+    this.drawn.push([{ p, width: penWidthFactor(e.pointerType, e.pressure), stroke, progress: 0, off: false }]);
     this.trailDirty = true;
     this.baseDirty = true;
-    this.handle([{ type: 'started', stroke: Math.min(this.strokeFor(n), this.tracer.strokes.length - 1) }]);
+    this.handle([{ type: 'started', stroke }]);
   }
 
   /** Clears a judged try: its drawing, tip and review, and starts a new attempt for the report. */
@@ -559,7 +569,7 @@ export class TraceView {
     const tip = freeTip(judgement, letter);
     this.host.dataset.judged = judgement.ok ? 'match' : 'miss';
     if (judgement.problem) this.host.dataset.problem = judgement.problem.kind;
-    const events: TraceEvent[] = [{ type: 'judged', judgement, tip, attempt: this.recorder }];
+    const events: TraceEvent[] = [{ type: 'judged', judgement }];
     if (judgement.ok) {
       this.passed = true;
       events.push({ type: 'letter-done' });
@@ -1091,7 +1101,7 @@ export class TraceView {
     const spacing = trailSpacing(size, this.scale, this.opts.settings.pictureSpacing);
     const stamp = this.stamper(ctx, size);
     // A word's touches take the pictures of the strokes they are likely to be.
-    const strokeOf = (i: number) => Math.min(this.strokeFor(i), this.tracer.strokes.length - 1);
+    const strokeOf = (i: number) => this.drawn[i]![0]!.stroke;
     if (full) for (let i = 0; i < last; i++) trailStamps(runs[i]!, spacing).forEach((p, n) => stamp(p, strokeOf(i), n));
     if (last < 0) return;
     const at = trailStamps(runs[last]!, spacing);
