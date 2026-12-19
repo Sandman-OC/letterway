@@ -13,7 +13,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterDraw, chooseSetting, drag, evidence, openCharacter, openLetterShow, openOtArea, penDrag, strokePath, traceLetter, trailPixels, trailWidthAt } from './helpers.ts';
+import { afterDraw, baseColour, chooseSetting, drag, evidence, openCharacter, openLetterShow, openOtArea, penDrag, strokePath, traceLetter, trailPixels, trailWidthAt } from './helpers.ts';
 
 interface Point {
   x: number;
@@ -89,7 +89,7 @@ test('in 5 stars mode with free drawing at stars 4 and 5, a b drawn upward at st
   await drawFreely(page, besideModel(backwards(recordedB)));
   await expect(host).toHaveAttribute('data-judged', 'miss');
   await expect(host).toHaveAttribute('data-problem', 'direction');
-  await expect(page.getByTestId('free-tip')).toHaveText('Go the other way. Follow the arrows.');
+  await expect(page.getByTestId('free-tip')).toHaveText('Go the other way. Follow the arrows. Start again at the green dot.');
   await expect(page.getByRole('img', { name: '3 of 5 stars' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveCount(0);
   // The miss shows the model on the start-dots-only step: the band lies under the stroke's middle.
@@ -125,7 +125,7 @@ test('with free drawing on every tracing, a d drawn for b is named, and Again cl
     (s) => s.char === 'd' && s.writer === 3 && s.take === 1,
   )!;
   await drawFreely(page, onBsLines(d.strokes, 1.9));
-  await expect(page.getByTestId('free-tip')).toHaveText('That looks like d.');
+  await expect(page.getByTestId('free-tip')).toHaveText('That looks like d. Start again at the green dot.');
   await expect(host).toHaveAttribute('data-judged', 'miss');
   await evidence(page, 'free-looks-like-d');
 
@@ -207,6 +207,31 @@ test('with free drawing on every tracing, a palm resting before the Pencil is se
   await tracings.getByRole('button', { name: 'Replay' }).first().click();
   await expect(tracings.locator('.line-key li')).toHaveText(['Missed the start of stroke 1', 'Stroke 1', 'Stroke 1', 'Stroke 2', 'Stroke 2']);
   await evidence(page, 'free-palm-report');
+});
+
+// The answer on a miss on a later stroke: the child draws the whole letter
+// again from stroke 1's green dot, the arrows still on the stroke that went
+// wrong, and the tip says so.
+test('with free drawing on every tracing, a t whose crossbar goes the wrong way is refused on that stroke with the green dot on stroke 1, and the whole t drawn again earns the star', async ({ page }) => {
+  await page.goto('/');
+  await chooseSetting(page, 'Free drawing', 'Every tracing');
+  await openCharacter(page, 't');
+  const host = page.getByTestId('trace-host');
+  const [stemA, stemB, barA, barB] = besideModel(recordedT);
+  await drawFreely(page, [stemA!, stemB!, ...backwards([barA!, barB!])]);
+  await expect(host).toHaveAttribute('data-judged', 'miss');
+  await expect(host).toHaveAttribute('data-problem', 'direction');
+  await expect(page.getByTestId('free-tip')).toHaveText('Go the other way. Follow the arrows. Start again at the green dot.');
+  // The start dot (#2fa84f) is on stroke 1's start, not on the crossbar's.
+  const green = (rgb: number[]) => Math.abs(rgb[0]! - 0x2f) + Math.abs(rgb[1]! - 0xa8) + Math.abs(rgb[2]! - 0x4f) < 24;
+  expect(green(await baseColour(page, (await strokePath(page, 0))[0]!))).toBe(true);
+  expect(green(await baseColour(page, (await strokePath(page, 1))[0]!))).toBe(false);
+  await evidence(page, 'free-t-crossbar-refused');
+
+  await drawFreely(page, besideModel(recordedT));
+  await expect(page.getByRole('status')).toContainText('Well done');
+  await expect(host).toHaveAttribute('data-judged', 'match');
+  await evidence(page, 'free-t-redrawn');
 });
 
 // Free drawing's pen asked to be thicker and customisable: it draws at the

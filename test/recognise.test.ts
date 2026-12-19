@@ -83,7 +83,7 @@ test('the same letters drawn backwards are refused as going the wrong way, with 
   for (const s of victorianWay) {
     const j = recognise(letter(s.char), reversed(onTheLines(s)), 'medium', alikes(s.char));
     assert.deepEqual(j.problem, { kind: 'direction', stroke: 0 }, name(s));
-    assert.equal(freeTip(j, letter(s.char)), 'Go the other way. Follow the arrows.');
+    assert.equal(freeTip(j, letter(s.char)), 'Go the other way. Follow the arrows. Start again at the green dot.');
   }
 });
 
@@ -102,7 +102,7 @@ test('a d drawn when b was asked for is named: "That looks like d"', () => {
     const j = recognise(letter('b'), onTheLines(s, letter('b')), 'medium', alikes('b'));
     assert.equal(j.ok, false, name(s));
     assert.equal(j.looksLike, 'd', name(s));
-    assert.equal(freeTip(j, letter('b')), 'That looks like d.');
+    assert.equal(freeTip(j, letter('b')), 'That looks like d. Start again at the green dot.');
   }
 });
 
@@ -125,14 +125,27 @@ test('a stray touch far from where the last one lifted is a stroke too many', ()
   // The recorded t's first touch landed well away from the letter.
   const j = recognise(letter('t'), touches(recordedT, false), 'medium');
   assert.deepEqual(j.problem, { kind: 'count', stroke: 0, detail: 'many' });
-  assert.equal(freeTip(j, letter('t')), 't has 2 strokes.');
+  assert.equal(freeTip(j, letter('t')), 't has 2 strokes. Start again at the green dot.');
 });
 
 test("t's crossbar drawn before its stem is refused as the wrong order", () => {
   const [stemA, stemB, barA, barB] = touches(recordedT);
   const j = recognise(letter('t'), [barA!, barB!, stemA!, stemB!], 'medium');
   assert.deepEqual(j.problem, { kind: 'order', stroke: 0 });
-  assert.equal(freeTip(j, letter('t')), 'Do stroke 1 first.');
+  assert.equal(freeTip(j, letter('t')), 'Do stroke 1 first. Start again at the green dot.');
+});
+
+// A miss on a later stroke names that stroke's problem, and the tip ends by
+// sending the child back to stroke 1's green dot to draw the whole letter again.
+test("t's crossbar drawn the wrong way, or started in the wrong place, after a good stem is refused on stroke 2, and the tip sends the child back to the green dot", () => {
+  const [stemA, stemB, barA, barB] = touches(recordedT);
+  const j = recognise(letter('t'), [stemA!, stemB!, ...reversed([barA!, barB!])], 'medium');
+  assert.deepEqual(j.problem, { kind: 'direction', stroke: 1 });
+  assert.equal(freeTip(j, letter('t')), 'Go the other way. Follow the arrows. Start again at the green dot.');
+  // The crossbar drawn the right way but 0.7 body units to the right of its start.
+  const moved = recognise(letter('t'), [stemA!, stemB!, ...[barA!, barB!].map((s) => s.map((p) => ({ x: p.x + 0.7, y: p.y })))], 'medium');
+  assert.deepEqual(moved.problem, { kind: 'start', stroke: 1 });
+  assert.equal(freeTip(moved, letter('t')), 'Start stroke 2 where its arrows begin. Start again at the green dot.');
 });
 
 test("i's dot is judged by where it is placed, and a missing dot is a stroke missing", () => {
@@ -140,7 +153,9 @@ test("i's dot is judged by where it is placed, and a missing dot is a stroke mis
   assert.deepEqual(recognise(letter('i'), [stemA!, stemB!], 'medium').problem, { kind: 'count', stroke: 0, detail: 'few' });
   // The dot placed beside the top of the stem, a body unit to the right of its place.
   const aside = dot!.map((p) => ({ x: p.x + 1, y: p.y }));
-  assert.deepEqual(recognise(letter('i'), [stemA!, stemB!, aside], 'medium').problem, { kind: 'start', stroke: 1 });
+  const j = recognise(letter('i'), [stemA!, stemB!, aside], 'medium');
+  assert.deepEqual(j.problem, { kind: 'start', stroke: 1 });
+  assert.equal(freeTip(j, letter('i')), 'Put the dot where the model shows it. Start again at the green dot.');
 });
 
 test('a b slid sideways and drawn a little bigger still passes; with its stem short of the top third it is refused on the thirds', () => {
@@ -150,7 +165,7 @@ test('a b slid sideways and drawn a little bigger still passes; with its stem sh
   const short = recordedB.map((s) => s.map((p) => ({ x: p.x * 0.7, y: p.y * 0.7 })));
   const j = recognise(letter('b'), short, 'medium');
   assert.deepEqual(j.problem, { kind: 'thirds', stroke: 0, detail: 'tall' });
-  assert.equal(freeTip(j, letter('b')), 'Reach up to the top line.');
+  assert.equal(freeTip(j, letter('b')), 'Reach up to the top line. Start again at the green dot.');
 });
 
 test('the start is judged more loosely on a wider path and more strictly on a thinner one', () => {

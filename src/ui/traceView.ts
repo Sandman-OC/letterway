@@ -802,7 +802,8 @@ export class TraceView {
   private startDotStroke(): number | null {
     const t = this.tracer;
     if (!this.freeDrawing) return t.stroke ? t.strokeIndex : null;
-    if (this.review) return this.review.stroke;
+    // After a miss the whole letter is drawn again, so the dot is on stroke 1; the arrows stay on the problem stroke.
+    if (this.review) return 0;
     if (this.passed) return null;
     const next = this.freeDrawnCount;
     return next < this.freeStrokes ? this.strokeFor(next) : null;

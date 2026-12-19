@@ -407,19 +407,30 @@ export function alikeChars(char: string): string[] {
  * A short tip for the child after a miss, said and shown. It names the thirds
  * by place (top line, bottom line), not colour, as the lines can be drawn in
  * grey or plain; the start dot and end ring keep their colours either way.
+ * The next touch starts the whole letter again from stroke 1's green dot, so
+ * each tip but the one that already says so ends by sending the child there.
  */
 export function freeTip(j: Judgement, letter: Traceable): string {
   if (j.ok || !j.problem) return '';
+  const what = problemTip(j, letter);
+  return what === START_HERE ? what : `${what} ${START_AGAIN}`;
+}
+
+const START_HERE = 'Start at the green dot.';
+const START_AGAIN = 'Start again at the green dot.';
+
+function problemTip(j: Judgement, letter: Traceable): string {
   if (j.looksLike) return `That looks like ${j.looksLike}.`;
-  const p = j.problem;
+  const p = j.problem!;
   const many = j.strokes > 1;
-  const nth = many ? `stroke ${p.stroke + 1} ` : '';
   switch (p.kind) {
     case 'count':
       if (p.detail === 'many') return many ? `${letter.name} has ${j.strokes} strokes.` : 'Do it in one stroke, without lifting.';
       return `Draw all ${j.strokes} strokes.`;
     case 'start':
-      return `Start ${nth}at the green dot.`;
+      // The green dot is on stroke 1; a later stroke's start is shown by its arrows, a dot by the model.
+      if (p.stroke === 0) return START_HERE;
+      return modelStrokes(letter)[p.stroke]?.dot ? 'Put the dot where the model shows it.' : `Start stroke ${p.stroke + 1} where its arrows begin.`;
     case 'direction':
       return 'Go the other way. Follow the arrows.';
     case 'shape':
