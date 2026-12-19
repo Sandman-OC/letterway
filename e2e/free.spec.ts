@@ -7,7 +7,8 @@
 //
 // The b drawn here is a tracing of b recorded by the app (test/fixtures), drawn
 // again slid sideways off the path and a little bigger, as a child writing the
-// letter beside the model would. The d is an adult's pen d from UJI Pen
+// letter beside the model would; the t is the reports' recorded t, drawn the
+// same way. The d is an adult's pen d from UJI Pen
 // Characters (CC BY 4.0, credited in test/fixtures/uji-pen-characters.json).
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -27,6 +28,15 @@ const recordedB: Point[][] = (fixture('recorded-b.json').lines as { points: numb
   for (let i = 0; i + 2 < l.points.length; i += 3) out.push({ x: l.points[i]!, y: l.points[i + 1]! });
   return out;
 });
+
+/** The recorded t's four counted touches, two for each stroke, from the reports' fixture. */
+const recordedT: Point[][] = (fixture('attempt-t.json').lines as { counted: boolean; points: number[] }[])
+  .filter((l) => l.counted)
+  .map((l) => {
+    const out: Point[] = [];
+    for (let i = 0; i + 2 < l.points.length; i += 3) out.push({ x: l.points[i]!, y: l.points[i + 1]! });
+    return out;
+  });
 
 /** b beside the model: slid 1.2 body units right and drawn at 1.1 times its size, well off the path band. */
 const besideModel = (touches: Point[][]) => touches.map((t) => t.map((p) => ({ x: p.x * 1.1 + 1.2, y: p.y * 1.1 })));
@@ -170,11 +180,11 @@ test('with free drawing on every tracing, Letter Show counts a b drawn beside th
 
 // On an iPad a resting palm often lands before the Pencil; on the path it is a
 // missed start and the Pencil takes over. Free drawing sets it aside the same
-// way, and a b lifted part way and carried on is still one stroke.
-test('with free drawing on every tracing, a palm resting before the Pencil is set aside, and a b lifted and carried on is keyed as one stroke', async ({ page }) => {
+// way, and each stroke of a t lifted part way and carried on keeps its own number.
+test('with free drawing on every tracing, a palm resting before the Pencil is set aside, and a t whose strokes are lifted and carried on is keyed stroke by stroke', async ({ page }) => {
   await page.goto('/');
   await chooseSetting(page, 'Free drawing', 'Every tracing');
-  await openCharacter(page, 'b');
+  await openCharacter(page, 't');
   await page.waitForFunction(() => window.__traceView !== undefined);
   const palm = await page.evaluate(() => window.__traceView!.clientPoint({ x: -1.5, y: -0.5 }));
   await page.evaluate((p) => {
@@ -183,7 +193,7 @@ test('with free drawing on every tracing, a palm resting before the Pencil is se
     tip.setPointerCapture = () => undefined;
     tip.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true }));
   }, palm);
-  for (const t of besideModel(recordedB)) {
+  for (const t of besideModel(recordedT)) {
     await penDrag(page, await page.evaluate((pts) => pts.map((p) => window.__traceView!.clientPoint(p)), t), 0.5);
   }
   await expect(page.getByRole('status')).toContainText('Well done');
@@ -192,10 +202,10 @@ test('with free drawing on every tracing, a palm resting before the Pencil is se
   await page.getByRole('status').getByRole('button', { name: 'Choose another' }).click();
   await openOtArea(page);
   await page.getByRole('button', { name: 'Report for tracing with no child chosen' }).click();
-  await page.getByRole('group', { name: 'Lower case' }).getByRole('button', { name: /^b: / }).click();
-  const tracings = page.getByRole('region', { name: 'Tracings of b' });
+  await page.getByRole('group', { name: 'Lower case' }).getByRole('button', { name: /^t: / }).click();
+  const tracings = page.getByRole('region', { name: 'Tracings of t' });
   await tracings.getByRole('button', { name: 'Replay' }).first().click();
-  await expect(tracings.locator('.line-key li')).toHaveText(['Missed the start of stroke 1', 'Stroke 1', 'Stroke 1']);
+  await expect(tracings.locator('.line-key li')).toHaveText(['Missed the start of stroke 1', 'Stroke 1', 'Stroke 1', 'Stroke 2', 'Stroke 2']);
   await evidence(page, 'free-palm-report');
 });
 
