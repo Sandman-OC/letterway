@@ -190,6 +190,7 @@ function readSettings(raw: unknown): Settings {
     effects: flag(s.effects, DEFAULT_SETTINGS.effects),
     offPathSound: flag(s.offPathSound, DEFAULT_SETTINGS.offPathSound),
     mode: pick(s.mode, ['normal', 'five-stars'], DEFAULT_SETTINGS.mode),
+    freeDrawing: pick(s.freeDrawing, ['off', 'stars-4-5', 'always'], DEFAULT_SETTINGS.freeDrawing),
     locked: flag(s.locked, DEFAULT_SETTINGS.locked),
     games: flag(s.games, DEFAULT_SETTINGS.games),
     gameTime: GAME_TIMES.includes(s.gameTime as GameTime) ? (s.gameTime as GameTime) : DEFAULT_SETTINGS.gameTime,

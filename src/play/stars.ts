@@ -35,6 +35,17 @@ export function tracingRule(settings: Settings, step: number | null): StepRule {
   return { pathWidth: settings.pathWidth, guide: settings.showModel ? 'model' : 'dots' };
 }
 
+/**
+ * Whether this tracing is drawn freely and judged when done (engine/recognise.ts)
+ * rather than traced along the path: on every tracing, or at stars 4 and 5 of
+ * 5 stars mode, as the child's Free drawing setting says. `step` is the 5 stars
+ * step (0-based), or null in normal mode. Road Trip never asks: it keeps its road.
+ */
+export function drawsFreely(settings: Settings, step: number | null): boolean {
+  if (settings.freeDrawing === 'always') return true;
+  return settings.freeDrawing === 'stars-4-5' && settings.mode === 'five-stars' && step !== null && step >= 3;
+}
+
 /** A child's stars for one character. */
 export interface StarRecord {
   /** Finished tracings in either mode. */

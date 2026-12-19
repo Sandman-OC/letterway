@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 230 unit tests and 111 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 243 unit tests and 115 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -93,6 +93,17 @@ The child tracing flow (piece 3):
 - **5 stars** mode: five tracings of the same character in a row, each harder than the last:
   wide path with the model, medium, thin, the start dot only, then nothing until a touch misses
   the start. A run left part way carries on at the next star.
+- **Free drawing** (Off by default, **Stars 4 and 5** in 5 stars mode, or **Every tracing**): no
+  path to stay on, so the trail follows the hand anywhere. Once the letter's strokes are drawn and
+  the hand rests, the app compares the drawing with the letter's Victorian Modern Cursive strokes,
+  sliding it sideways and allowing it bigger or smaller on the thirds: where each stroke starts,
+  which way it goes, its shape and where it ends, then the order of the strokes and the tall parts
+  and tails. A drawing that misses shows the model, the start dot and the arrows with a short tip,
+  such as "Go the other way. Follow the arrows." or "That looks like d.", and the next touch starts
+  a fresh try. Letter Show, Sound Detective and words judge free drawing the same way; Road Trip
+  keeps its road. Reports say a tracing was free drawing and name its first problem. The
+  recogniser's tests use pen samples from [UJI Pen Characters](https://archive.ics.uci.edu/dataset/150/uji+pen+characters)
+  (Llorens et al., CC BY 4.0) and tracings recorded in the app.
 - Writing lines: **Dotted thirds** (the default), a coloured ruling: a blue dashed top line over a
   light blue third, a green dashed body line over a light green third, a bold dark green
   baseline over a light brown third, and a brown dashed bottom line; or **Plain lines**. The check

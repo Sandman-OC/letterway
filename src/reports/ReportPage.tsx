@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { problemLabel } from '../engine/recognise.ts';
 import { findCharacter, SHAPES } from '../letters/shapes.ts';
 import { VICTORIAN_LETTERS, type LetterVariant } from '../letters/victorian.ts';
 import { clearAttempts, loadAttempts } from '../storage/attempts.ts';
@@ -22,12 +23,20 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 function outcome(a: Attempt): string {
+  if (a.free?.problem) return `Not yet, after ${formatSeconds(a.seconds)}`;
   return a.finished ? `Finished in ${formatSeconds(a.seconds)}` : `Left part way after ${formatSeconds(a.seconds)}`;
 }
 
 function details(a: Attempt): string[] {
   const out: string[] = [];
   if (a.star !== null) out.push(`5 stars, star ${a.star}`);
+  if (a.free) {
+    // No path to leave or start dot to miss: what the report keeps is how the drawing was judged.
+    out.push('free drawing');
+    if (a.free.problem) out.push(`first problem: ${problemLabel(a.free.problem, a.free.looksLike, a.free.strokes)}`);
+    else if (a.finished) out.push('formed right');
+    return out;
+  }
   out.push(`${a.pathWidth.replace('-', ' ')} path`);
   if (a.guide === 'dots') out.push('start dot only');
   if (a.guide === 'none') out.push('model hidden');

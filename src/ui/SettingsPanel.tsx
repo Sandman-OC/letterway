@@ -2,7 +2,7 @@ import type { OffPathRule, PathWidth } from '../engine/tracer.ts';
 import type { PenThickness, PictureSpacing } from '../engine/trail.ts';
 import type { Hand, LetterForm } from '../letters/victorian.ts';
 import { STICKER_SETS, type StickerSet } from '../art/stickers.ts';
-import type { DemoSpeed, GuideLine, LetterSize, PlayMode, Settings, Spoken, StrokeTips, TrailKind } from '../settings.ts';
+import type { DemoSpeed, FreeDrawing, GuideLine, LetterSize, PlayMode, Settings, Spoken, StrokeTips, TrailKind } from '../settings.ts';
 import type { HandTone } from './demoHand.ts';
 import type { FillStrength, WritingLines } from './writingLines.ts';
 
@@ -65,6 +65,12 @@ const HANDS: Choice<Hand>[] = [
 const MODES: Choice<PlayMode>[] = [
   { value: 'normal', label: 'Normal' },
   { value: 'five-stars', label: '5 stars' },
+];
+
+const FREE: Choice<FreeDrawing>[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'stars-4-5', label: 'Stars 4 and 5' },
+  { value: 'always', label: 'Every tracing' },
 ];
 
 const SIZES: Choice<LetterSize>[] = [
@@ -164,6 +170,7 @@ export function SettingsPanel({ settings, onChange, showLock = false }: PanelPro
   return (
     <section className="settings" aria-label="Tracing settings">
       <Group name="mode" legend="Mode" choices={MODES} value={settings.mode} onChange={set('mode')} />
+      <Group name="freeDrawing" legend="Free drawing" choices={FREE} value={settings.freeDrawing} onChange={set('freeDrawing')} />
       <Group name="size" legend="Letter size" choices={SIZES} value={settings.size} onChange={set('size')} />
       <Group name="writingLines" legend="Writing lines" choices={LINES} value={settings.writingLines} onChange={set('writingLines')} />
       {settings.writingLines === 'dotted-thirds' && <Group name="thirdsColour" legend="Colours on the thirds" choices={ON_OFF} {...toggle('thirdsColour')} />}
@@ -195,6 +202,9 @@ export function SettingsPanel({ settings, onChange, showLock = false }: PanelPro
       {showLock && <Group name="locked" legend="Settings panel" choices={LOCK} {...toggle('locked')} />}
       {settings.mode === 'five-stars' && (
         <p className="hint">5 stars: five tracings in a row, each harder: wide path, medium, thin, start dots only, then the model hidden. Path width and Show the model apply in Normal mode; Blue band and Guide line apply in both.</p>
+      )}
+      {settings.freeDrawing !== 'off' && (
+        <p className="hint">Free drawing: no path to stay on. Once the letter is drawn, it is checked stroke by stroke: where each stroke starts, which way it goes, its shape, the order and the lines. Stars 4 and 5 applies in 5 stars mode only. Road Trip keeps its road.</p>
       )}
     </section>
   );

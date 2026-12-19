@@ -19,6 +19,12 @@ export type DemoSpeed = 'slow' | 'normal' | 'fast';
 export type StrokeTips = 'say' | 'show' | 'off';
 /** How thick the dotted guide line down the middle of the path is drawn. */
 export type GuideLine = 'thin' | 'medium' | 'thick' | 'extra-thick';
+/**
+ * Free drawing: the child draws the letter anywhere, with no path rule, and
+ * the app judges the drawing (engine/recognise.ts). Off, only at stars 4 and 5
+ * of 5 stars mode, or on every tracing. Road Trip always keeps its road.
+ */
+export type FreeDrawing = 'off' | 'stars-4-5' | 'always';
 /** Normal tracing, or "5 stars": five tracings in a row, each harder (see play/fiveStars.ts). */
 export type PlayMode = 'normal' | 'five-stars';
 /** How long a reward game lasts, in seconds; null plays until the child taps All done. */
@@ -69,6 +75,7 @@ export interface Settings {
   /** A low sound when the finger leaves the path. */
   offPathSound: boolean;
   mode: PlayMode;
+  freeDrawing: FreeDrawing;
   /** The settings panel asks for the OT PIN before it opens. */
   locked: boolean;
   /** A reward game plays after each finished tracing. Set in the OT area only. */
@@ -105,6 +112,7 @@ export const DEFAULT_SETTINGS: Settings = {
   effects: true,
   offPathSound: true,
   mode: 'normal',
+  freeDrawing: 'off',
   locked: false,
   games: true,
   gameTime: 30,

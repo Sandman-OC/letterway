@@ -77,3 +77,14 @@ test('the progress grid counts each character’s tries and finished tracings', 
   assert.deepEqual(grid.get('b'), { char: 'b', attempts: 1, finished: 0, quickest: null, last: '2026-12-18T00:10:00.000Z' });
   assert.equal(grid.has('a'), false);
 });
+
+// Free drawing's plan: "reports keep that the attempt was free drawing and its
+// first problem".
+test("a free drawing's first problem travels in the child's file, and a damaged one reads as no problem named", () => {
+  const free: Attempt = { ...ivyB, id: 'a5', free: { problem: { kind: 'direction', stroke: 0 }, looksLike: null, strokes: 1 } };
+  const read = parseBackup(encodeBackup(childBackup(ivy, [], [free], SAVED)));
+  assert.deepEqual(read.attempts[0]!.free, { problem: { kind: 'direction', stroke: 0 }, looksLike: null, strokes: 1 });
+  const file = JSON.parse(encodeBackup(childBackup(ivy, [], [free], SAVED)));
+  file.attempts[0].free.problem.kind = 'wobbly';
+  assert.deepEqual(parseBackup(JSON.stringify(file)).attempts[0]!.free, { problem: null, looksLike: null, strokes: 1 });
+});

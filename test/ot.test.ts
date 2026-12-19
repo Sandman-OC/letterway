@@ -278,3 +278,16 @@ test('a task is done once each of its letters is traced the set number of times'
   task = recordFinish(recordFinish(task, 't'), 't');
   assert.equal(taskDone(task), true);
 });
+
+// The free drawing setting from the ask for "free drawing, not committed to
+// line path, especially in the 4 and 5 star sections of the 5 star mode": set
+// per child (Off, Stars 4 and 5, Every tracing) and carried in their file.
+test("a child's file carries their free drawing setting, and one saved before it existed, or damaged, reads as off", () => {
+  const sam: Profile = { ...leo, settings: { ...DEFAULT_SETTINGS, freeDrawing: 'stars-4-5' } };
+  assert.equal(parseBackup(encodeBackup(childBackup(sam, [], [], SAVED))).profiles[0]!.settings.freeDrawing, 'stars-4-5');
+  const older = JSON.parse(encodeBackup(childBackup(sam, [], [], SAVED)));
+  delete older.profiles[0].settings.freeDrawing;
+  assert.equal(parseBackup(JSON.stringify(older)).profiles[0]!.settings.freeDrawing, 'off');
+  older.profiles[0].settings.freeDrawing = 'sometimes';
+  assert.equal(parseBackup(JSON.stringify(older)).profiles[0]!.settings.freeDrawing, 'off');
+});

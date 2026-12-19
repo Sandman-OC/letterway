@@ -1,3 +1,4 @@
+import type { Judgement, Problem, ProblemKind } from '../engine/recognise.ts';
 import { PATH_WIDTHS, type PathWidth } from '../engine/tracer.ts';
 import type { Hand, LetterForm } from '../letters/victorian.ts';
 import type { Guide } from '../play/stars.ts';
@@ -43,6 +44,22 @@ export interface Attempt {
   /** Touches that missed the start dot. */
   missedStarts: number;
   lines: PenLine[];
+  /** Drawn freely rather than traced (engine/recognise.ts); absent on a traced attempt. */
+  free?: FreeResult;
+}
+
+/** How a free drawing was judged: its first problem, or null when it matched or was left before it was judged. */
+export interface FreeResult {
+  problem: Problem | null;
+  /** A look-alike or mirror letter the drawing matched better. */
+  looksLike: string | null;
+  /** The letter's strokes, joined strokes counted as one, so a report can say which stroke. */
+  strokes: number;
+}
+
+/** A judged free drawing, as an attempt keeps it. */
+export function freeResult(j: Judgement): FreeResult {
+  return { problem: j.problem, looksLike: j.looksLike, strokes: j.strokes };
 }
 
 /**
@@ -249,9 +266,23 @@ export function readAttempts(raw: unknown, owners: Set<string>): Attempt[] {
       offPath: count(r.offPath),
       missedStarts: count(r.missedStarts),
       lines,
+      ...(isRecord(r.free) ? { free: readFree(r.free) } : {}),
     });
   }
   return out;
+}
+
+const PROBLEMS: readonly ProblemKind[] = ['count', 'start', 'direction', 'shape', 'end', 'order', 'thirds'];
+const DETAILS: readonly NonNullable<Problem['detail']>[] = ['few', 'many', 'tall', 'tail', 'body'];
+
+function readFree(r: Record<string, unknown>): FreeResult {
+  const p = isRecord(r.problem) && PROBLEMS.includes(r.problem.kind as ProblemKind) ? r.problem : null;
+  const detail = p && DETAILS.includes(p.detail as NonNullable<Problem['detail']>) ? (p.detail as Problem['detail']) : undefined;
+  return {
+    problem: p ? { kind: p.kind as ProblemKind, stroke: count(p.stroke), ...(detail ? { detail } : {}) } : null,
+    looksLike: typeof r.looksLike === 'string' && r.looksLike.length > 0 ? r.looksLike : null,
+    strokes: Math.max(1, count(r.strokes)),
+  };
 }
 
 /** "2.4 s", "12 s" or "1 min 5 s". */

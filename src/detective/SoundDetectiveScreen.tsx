@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mascot } from '../art/Mascot.tsx';
 import { findCharacter } from '../letters/shapes.ts';
-import { tracingRule, type Finish, type StarRecord } from '../play/stars.ts';
+import { drawsFreely, tracingRule, type Finish, type StarRecord } from '../play/stars.ts';
+import type { Judgement } from '../engine/recognise.ts';
+import type { AttemptRecorder } from '../reports/attempt.ts';
 import { GUEST } from '../reports/attempt.ts';
 import type { Settings } from '../settings.ts';
 import { countTracing, newRound, roundLabel, type Round } from '../show/round.ts';
@@ -72,7 +74,7 @@ export function SoundDetectiveScreen({ settings, child, taskLetters, starsOf, on
   const effects = useRef(settings.effects);
   effects.current = settings.effects;
   const timer = useRef(0);
-  const rule = tracingRule(settings, fiveStars ? step : null);
+  const rule = { ...tracingRule(settings, fiveStars ? step : null), free: drawsFreely(settings, fiveStars ? step : null) };
 
   // The device's voice cannot make letter sounds, so a letter with no sound recorded says its name.
   const sayIt = () => void sayCharacter(target, { spoken: 'sound-alone' });
@@ -106,6 +108,9 @@ export function SoundDetectiveScreen({ settings, child, taskLetters, starsOf, on
     const right = picked === puzzle.target;
     const ctx = { owner: child ?? GUEST, char: picked, settings, rule, star: fiveStars ? step + 1 : null };
     let kept = false;
+    // Each free drawing judged wrong is kept as an attempt of its own when it is judged.
+    let missed: AttemptRecorder | null = null;
+    let judged: Judgement | undefined;
     const v = new TraceView(host.current, {
       letter,
       settings,
@@ -115,10 +120,17 @@ export function SoundDetectiveScreen({ settings, child, taskLetters, starsOf, on
       onEvent: (e) => {
         const effect = effectFor(e, settings);
         if (effect) playEffect(effect);
+        if (e.type === 'judged') {
+          judged = e.judgement;
+          if (!e.judgement.ok) {
+            missed = e.attempt;
+            keep(toAttempt(e.attempt, false, ctx, e.judgement));
+          }
+        }
         if (e.type !== 'letter-done') return;
         const finish = finished.current(picked);
         kept = true;
-        keep(toAttempt(v.attempt, true, { ...ctx, star: finish.star }));
+        keep(toAttempt(v.attempt, true, { ...ctx, star: finish.star }, judged));
         if (right) {
           const { round: next, last } = countTracing(roundNow.current);
           roundNow.current = next;
@@ -137,12 +149,12 @@ export function SoundDetectiveScreen({ settings, child, taskLetters, starsOf, on
     window.__traceView = v;
     return () => {
       // A tracing left part way (Back, Again or a setting changed) is an attempt too.
-      if (!kept && v.attempt.started) keep(toAttempt(v.attempt, false, ctx));
+      if (!kept && v.attempt.started && v.attempt !== missed) keep(toAttempt(v.attempt, false, ctx));
       v.destroy();
       if (view.current === v) view.current = null;
       if (window.__traceView === v) window.__traceView = undefined;
     };
-  }, [pictures, stickers, letter, settings, rule.pathWidth, rule.guide, picked, tracing, child, step]);
+  }, [pictures, stickers, letter, settings, rule.pathWidth, rule.guide, rule.free, picked, tracing, child, step]);
 
   const showMe = () => {
     setDemo(true);

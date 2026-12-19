@@ -3,8 +3,10 @@ import { takeNextGame, type GameInfo } from '../games/games.ts';
 import { RewardGame } from '../games/RewardGame.tsx';
 import { findCharacter } from '../letters/shapes.ts';
 import { tipFor, tipPhrases, tipRecordingSlot } from '../letters/tips.ts';
-import { STAR_COUNT, tracingRule, type Finish, type StarRecord, type StepRule } from '../play/stars.ts';
-import { GUEST, newAttemptId, type Attempt, type AttemptRecorder } from '../reports/attempt.ts';
+import { drawsFreely, STAR_COUNT, tracingRule, type Finish, type StarRecord, type StepRule } from '../play/stars.ts';
+import { freeResult, GUEST, newAttemptId, type Attempt, type AttemptRecorder } from '../reports/attempt.ts';
+import type { Judgement } from '../engine/recognise.ts';
+import { strokeCount } from '../engine/recognise.ts';
 import type { WordDef } from '../letters/words.ts';
 import type { Settings } from '../settings.ts';
 import { saveAttempt } from '../storage/attempts.ts';
@@ -64,8 +66,22 @@ export function Stars({ earned, label }: { earned: number; label: string }) {
   );
 }
 
-/** The attempt a tracing surface recorded, as the OT's reports keep it. */
-export function toAttempt(rec: AttemptRecorder, finished: boolean, ctx: { owner: string; char: string; settings: Settings; rule: StepRule; star: number | null }): Attempt {
+/** What a tracing surface's attempt is saved with: who, which character, and the rule it was traced under. */
+export interface AttemptContext {
+  owner: string;
+  char: string;
+  settings: Settings;
+  rule: StepRule & { free?: boolean };
+  star: number | null;
+}
+
+/**
+ * The attempt a tracing surface recorded, as the OT's reports keep it. A free
+ * drawing keeps how it was judged: `judgement` when it was, else it was left
+ * before it was.
+ */
+export function toAttempt(rec: AttemptRecorder, finished: boolean, ctx: AttemptContext, judgement?: Judgement): Attempt {
+  const letter = ctx.rule.free ? findCharacter(ctx.char, ctx.settings) : undefined;
   return {
     id: newAttemptId(),
     owner: ctx.owner,
@@ -82,6 +98,7 @@ export function toAttempt(rec: AttemptRecorder, finished: boolean, ctx: { owner:
     missedStarts: rec.missedStarts,
     // Copies: the touch that reached the end dot keeps adding points until it lifts.
     lines: rec.lines.map((l) => ({ ...l, points: l.points.slice() })),
+    ...(letter ? { free: judgement ? freeResult(judgement) : { problem: null, looksLike: null, strokes: strokeCount(letter) } } : {}),
   };
 }
 
@@ -115,7 +132,8 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
   const [game, setGame] = useState<GameInfo | null>(null);
   // The demo plays when a character opens, and at the start of a 5 stars run.
   const autoDemo = useRef(!fiveStars || stars.step === 0);
-  const rule = tracingRule(settings, fiveStars ? step : null);
+  // Road Trip keeps its road: the car drives the path.
+  const rule = { ...tracingRule(settings, fiveStars ? step : null), free: look !== 'road' && drawsFreely(settings, fiveStars ? step : null) };
   // The OT's own words; the surface waits for them, so the first demo says hers.
   const own = useOwnTips();
   const tip = useMemo(() => tipFor(letter, settings, own ?? undefined), [letter, settings.form, settings.hand, own]);
@@ -160,6 +178,9 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
     const ctx = { owner: child ?? GUEST, char, settings, rule, star: fiveStars ? step + 1 : null };
     let kept = false;
     let parked = 0;
+    // Each free drawing judged wrong is kept as an attempt of its own when it is judged.
+    let missed: AttemptRecorder | null = null;
+    let judged: Judgement | undefined;
     const v = new TraceView(host.current, {
       letter,
       settings,
@@ -173,10 +194,17 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
         else if (e.type === 'stroke-done') setTipStroke(Math.min(e.stroke + 1, letter.strokes.length - 1));
         const effect = look === 'road' ? roadEffectFor(e, settings) : effectFor(e, settings);
         if (effect) playEffect(effect);
+        if (e.type === 'judged') {
+          judged = e.judgement;
+          if (!e.judgement.ok) {
+            missed = e.attempt;
+            keep(toAttempt(e.attempt, false, ctx, e.judgement));
+          }
+        }
         if (e.type !== 'letter-done') return;
         const finish = finished.current(char);
         kept = true;
-        keep(toAttempt(v.attempt, true, { ...ctx, star: finish.star }));
+        keep(toAttempt(v.attempt, true, { ...ctx, star: finish.star }, judged));
         if (look === 'road') parked = window.setTimeout(() => setDone(finish), ROAD_FINISH_MS);
         else setDone(finish);
       },
@@ -194,12 +222,12 @@ export function TraceScreen({ char, settings, child, stars, onBack, onNext, onFi
       // remount) plays the demo again on the new one.
       if (v.demoPlaying) autoDemo.current = true;
       // A tracing left part way (Back, Again, Next or a setting changed) is an attempt too.
-      if (!kept && v.attempt.started) keep(toAttempt(v.attempt, false, ctx));
+      if (!kept && v.attempt.started && v.attempt !== missed) keep(toAttempt(v.attempt, false, ctx));
       v.destroy();
       if (view.current === v) view.current = null;
       if (window.__traceView === v) window.__traceView = undefined;
     };
-  }, [picture, stickers, own, letter, settings, rule.pathWidth, rule.guide, char, round, child, step, look]);
+  }, [picture, stickers, own, letter, settings, rule.pathWidth, rule.guide, rule.free, char, round, child, step, look]);
 
   // A whole tracing earns a game, after a moment to see the star. In 5 stars
   // mode that is the fifth star; a game after every star would bury the

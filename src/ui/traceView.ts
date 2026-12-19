@@ -1,12 +1,15 @@
 import { indexAt, pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
 import type { Metrics } from '../engine/metrics.ts';
 import { finishedTrailStamps, PEN_WIDTHS, penWidthFactor, trailSpacing, trailStamps } from '../engine/trail.ts';
+import { alikeChars, drawnStrokes, freeTip, recognise, strokeCount } from '../engine/recognise.ts';
 import { Tracer, type TraceEvent } from '../engine/tracer.ts';
+import { findCharacter } from '../letters/shapes.ts';
 import type { Traceable } from '../letters/victorian.ts';
 import type { Guide } from '../play/stars.ts';
 import { AttemptRecorder } from '../reports/attempt.ts';
 import type { GuideLine, LetterSize, Settings } from '../settings.ts';
 import { drawDemoHand } from './demoHand.ts';
+import { say } from './speech.ts';
 import { CueClock } from './strokePlay.ts';
 import type { DemoCue } from './tipTalk.ts';
 import { BUMP_MS, CONFETTI_MS, PARK_MS, ROAD, carLength, drawBump, drawCar, drawConfetti, drawFlag, drawHouse, drawStart, drawStop, houseSize, housePlace, parkingSpot } from './roadLook.ts';
@@ -15,8 +18,12 @@ import { BOX_BOTTOM, BOX_TOP, DOTTED_THIRDS, FILL_STRENGTH, THIRDS_GREY, fillCol
 export interface TraceViewOptions {
   letter: Traceable;
   settings: Settings;
-  /** The path width and guide for this tracing; defaults to the settings' own. */
-  rule?: { pathWidth: Settings['pathWidth']; guide: Guide };
+  /**
+   * The path width and guide for this tracing; defaults to the settings' own.
+   * `free`: free drawing (play/stars.ts drawsFreely): no path rule, the trail
+   * follows the hand, and the drawing is judged once the letter is drawn.
+   */
+  rule?: { pathWidth: Settings['pathWidth']; guide: Guide; free?: boolean };
   picture: ImageBitmap;
   /** A picture per stroke, overriding `picture`: a word stamps each letter's own. */
   strokePictures?: ImageBitmap[];
@@ -67,6 +74,14 @@ const COLORS = {
 
 /** The dotted guide line's width in unzoomed body units (see `ui`), per Guide line setting. */
 export const GUIDE_LINE_WIDTH: Record<GuideLine, number> = { thin: 0.02, medium: 0.035, thick: 0.05, 'extra-thick': 0.07 };
+
+/**
+ * Free drawing is judged this long after the touch that drew the letter's last
+ * stroke lifts, so a child who lifted mid-stroke can carry on; or this long
+ * after any lift, if the child stops before drawing every stroke.
+ */
+export const JUDGE_AFTER_MS = 800;
+export const JUDGE_IDLE_MS = 2500;
 
 /** At most this many arrows lead along the stroke ahead of the child. */
 export const MAX_ARROWS = 3;
@@ -154,6 +169,16 @@ export class TraceView {
   /** The car's last screen place, where it sets off to park from. */
   private carAt: Point | null = null;
 
+  /** Free drawing: each touch's samples, exactly where the hand went. */
+  private drawn: PenPoint[][] = [];
+  private judgeTimer = 0;
+  /** Free drawing: the drawing was judged right; later touches belong to no tracing. */
+  private passed = false;
+  /** Free drawing: the drawing was judged wrong; the model, the start dot and arrows of `stroke` show until the next touch. */
+  private review: { stroke: number } | null = null;
+  /** Free drawing: the tip said after a miss, shown over the surface. */
+  private tipLine: HTMLParagraphElement | null = null;
+
   constructor(host: HTMLElement, opts: TraceViewOptions) {
     this.host = host;
     this.opts = opts;
@@ -176,6 +201,14 @@ export class TraceView {
     this.tip.addEventListener('pointermove', this.onMove);
     this.tip.addEventListener('pointerup', this.onUp);
     this.tip.addEventListener('pointercancel', this.onUp);
+    if (this.freeDrawing) {
+      this.tipLine = document.createElement('p');
+      this.tipLine.className = 'free-tip';
+      this.tipLine.dataset.testid = 'free-tip';
+      this.tipLine.setAttribute('aria-live', 'polite');
+      this.tipLine.hidden = true;
+      host.appendChild(this.tipLine);
+    }
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
     this.resize();
@@ -192,7 +225,11 @@ export class TraceView {
     this.demoCue?.stop?.();
     this.demoCue = null;
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.judgeTimer);
     this.resizeObserver.disconnect();
+    this.tipLine?.remove();
+    delete this.host.dataset.judged;
+    delete this.host.dataset.problem;
     this.base.remove();
     this.trail.remove();
     this.tip.remove();
@@ -213,6 +250,11 @@ export class TraceView {
 
   private get guide(): Guide {
     return this.opts.rule?.guide ?? (this.opts.settings.showModel ? 'model' : 'dots');
+  }
+
+  /** Free drawing: no path rule; the drawing is judged when done. Never in Road Trip or the speed check. */
+  get freeDrawing(): boolean {
+    return this.opts.rule?.free === true && !this.opts.freeDraw && this.opts.look !== 'road';
   }
 
   /** The trail lies on the model's centre line rather than under the finger. */
@@ -289,6 +331,8 @@ export class TraceView {
     this.pencil = [];
     this.free = [];
     this.pen = [];
+    this.endFreeTry();
+    this.passed = false;
     this.active = null;
     this.baseDirty = true;
     this.trailDirty = true;
@@ -307,6 +351,13 @@ export class TraceView {
     for (let i = 0; i < stroke.points.length; i += step) out.push(this.toScreen(stroke.points[i]!));
     out.push(this.toScreen(stroke.points[stroke.points.length - 1]!));
     return out.map((q) => ({ x: q.x + r.left, y: q.y + r.top }));
+  }
+
+  /** The page point at `p` in body units, for end-to-end tests to draw a letter freely. */
+  clientPoint(p: Point): Point {
+    const r = this.tip.getBoundingClientRect();
+    const q = this.toScreen(p);
+    return { x: q.x + r.left, y: q.y + r.top };
   }
 
   /** The page y of the writing line at height `y` in body units, for end-to-end tests to read the lines. */
@@ -378,6 +429,8 @@ export class TraceView {
     const p = this.toUnits(e.clientX, e.clientY);
     if (this.opts.freeDraw) {
       this.free.push([p]);
+    } else if (this.freeDrawing) {
+      this.freeDown(p, e);
     } else {
       const finished = this.tracer.done;
       const stroke = this.tracer.strokeIndex;
@@ -402,6 +455,10 @@ export class TraceView {
       const p = this.toUnits(s.clientX, s.clientY);
       if (this.opts.freeDraw) {
         this.free[this.free.length - 1]?.push(p);
+      } else if (this.freeDrawing) {
+        if (this.passed) continue;
+        this.recorder.move(p.x, p.y, wallClock(s));
+        this.drawn[this.drawn.length - 1]?.push({ p, width: penWidthFactor(s.pointerType, s.pressure), stroke: this.drawn.length - 1, progress: 0, off: false });
       } else {
         this.recorder.move(p.x, p.y, wallClock(s));
         const events = this.tracer.move(p);
@@ -429,8 +486,95 @@ export class TraceView {
       this.recorder.up(p?.x ?? null, p?.y ?? null, wallClock(e));
     }
     this.tracer.up();
+    if (this.freeDrawing && !this.passed && this.drawn.length > 0) {
+      // The next stroke's start dot shows once the hand is up.
+      this.baseDirty = true;
+      this.waitToJudge();
+    }
     this.schedule();
   };
+
+  // ---- free drawing ----
+
+  private freeDown(p: Point, e: PointerEvent): void {
+    clearTimeout(this.judgeTimer);
+    // Touches after a match belong to no tracing, as touches after the end dot do.
+    if (this.passed) return;
+    // The first touch after a miss starts a fresh try; the missed one was kept when it was judged.
+    if (this.review) this.endFreeTry();
+    const n = this.drawn.length;
+    this.recorder.down(p.x, p.y, wallClock(e), n, true);
+    this.drawn.push([{ p, width: penWidthFactor(e.pointerType, e.pressure), stroke: n, progress: 0, off: false }]);
+    this.trailDirty = true;
+    this.baseDirty = true;
+    this.handle([{ type: 'started', stroke: Math.min(this.strokeFor(n), this.tracer.strokes.length - 1) }]);
+  }
+
+  /** Clears a judged try: its drawing, tip and review, and starts a new attempt for the report. */
+  private endFreeTry(): void {
+    clearTimeout(this.judgeTimer);
+    this.drawn = [];
+    this.review = null;
+    this.recorder = new AttemptRecorder();
+    if (this.tipLine) this.tipLine.hidden = true;
+    delete this.host.dataset.judged;
+    delete this.host.dataset.problem;
+    this.trailDirty = true;
+    this.baseDirty = true;
+  }
+
+  /** The letter's strokes as the child writes them, joined strokes counted as one. */
+  private get freeStrokes(): number {
+    return strokeCount(this.opts.letter);
+  }
+
+  /** The tracer's stroke where the child's stroke `n` (joined strokes counted as one) begins. */
+  private strokeFor(n: number): number {
+    let seen = -1;
+    for (let i = 0; i < this.tracer.strokes.length; i++) {
+      if (!this.tracer.joined[i]) seen++;
+      if (seen === n) return i;
+    }
+    return this.tracer.strokes.length;
+  }
+
+  /** How many of the letter's strokes the touches so far make. */
+  private get freeDrawnCount(): number {
+    return drawnStrokes(this.opts.letter, this.drawn.map((run) => run.map((q) => q.p))).length;
+  }
+
+  private waitToJudge(): void {
+    clearTimeout(this.judgeTimer);
+    const wait = this.freeDrawnCount >= this.freeStrokes ? JUDGE_AFTER_MS : JUDGE_IDLE_MS;
+    this.judgeTimer = window.setTimeout(() => this.judge(), wait);
+  }
+
+  private judge(): void {
+    if (this.active !== null || this.passed || this.drawn.length === 0) return;
+    const { letter, settings } = this.opts;
+    const named = letter.kind === 'lower' || letter.kind === 'capital' || letter.kind === 'numeral';
+    const alikes = named ? alikeChars(letter.char).flatMap((c) => findCharacter(c, settings) ?? []) : [];
+    const touches = this.drawn.map((run) => run.map((q) => q.p));
+    const judgement = recognise(letter, touches, this.opts.rule?.pathWidth ?? settings.pathWidth, alikes);
+    const tip = freeTip(judgement, letter);
+    this.host.dataset.judged = judgement.ok ? 'match' : 'miss';
+    if (judgement.problem) this.host.dataset.problem = judgement.problem.kind;
+    const events: TraceEvent[] = [{ type: 'judged', judgement, tip, attempt: this.recorder }];
+    if (judgement.ok) {
+      this.passed = true;
+      events.push({ type: 'letter-done' });
+    } else {
+      this.review = { stroke: Math.min(this.strokeFor(judgement.problem!.stroke), this.tracer.strokes.length - 1) };
+      if (this.tipLine) {
+        this.tipLine.textContent = tip;
+        this.tipLine.hidden = false;
+      }
+      if (settings.strokeTips === 'say') say(tip);
+      this.baseDirty = true;
+    }
+    this.handle(events);
+    this.schedule();
+  }
 
   private get penTrail(): boolean {
     return this.opts.settings.trail === 'pen' && !this.opts.freeDraw;
@@ -585,7 +729,8 @@ export class TraceView {
     if (this.opts.freeDraw) return;
 
     const t = this.tracer;
-    const show = this.guide;
+    // After a free drawing miss, the model shows whatever the step hides.
+    const show = this.review ? 'model' : this.guide;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     if (this.road) {
@@ -617,12 +762,13 @@ export class TraceView {
       ctx.setLineDash([]);
     }
 
-    const s = t.stroke;
-    if (!s) return;
+    const at = this.startDotStroke();
+    const s = at === null ? undefined : t.strokes[at];
+    if (!s || at === null) return;
     if (show === 'none' && !this.hint) return;
     const r = Math.max(10, this.ui * 0.075);
     // The arrows and the end ring are on the tip layer, above the trail (drawDirections).
-    if (t.progress === 0) {
+    if (this.freeDrawing || t.progress === 0) {
       this.dot(ctx, s.points[0]!, r * 1.15, COLORS.start);
       if (t.strokes.length > 1) {
         const q = this.toScreen(s.points[0]!);
@@ -630,9 +776,23 @@ export class TraceView {
         ctx.font = `600 ${Math.round(r * 1.6)}px system-ui, sans-serif`;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(t.strokeIndex + 1), q.x - r * 1.6, q.y - r * 1.2);
+        ctx.fillText(String(at + 1), q.x - r * 1.6, q.y - r * 1.2);
       }
     }
+  }
+
+  /**
+   * The stroke whose start dot shows: the stroke the child is on; in free
+   * drawing, the stroke to fix after a miss, else the next one to draw, and
+   * none once every stroke is drawn or the drawing matched.
+   */
+  private startDotStroke(): number | null {
+    const t = this.tracer;
+    if (!this.freeDrawing) return t.stroke ? t.strokeIndex : null;
+    if (this.review) return this.review.stroke;
+    if (this.passed) return null;
+    const next = this.freeDrawnCount;
+    return next < this.freeStrokes ? this.strokeFor(next) : null;
   }
 
   /** The base layer's road: the road and its centre line, the Go flag, the stop sign and the house. */
@@ -854,6 +1014,10 @@ export class TraceView {
       this.drawFree(ctx, full);
       return;
     }
+    if (this.freeDrawing) {
+      this.drawHandTrail(ctx, full);
+      return;
+    }
     const t = this.tracer;
     if (this.opts.settings.trail === 'pencil') {
       this.drawPencil(ctx, full);
@@ -865,22 +1029,7 @@ export class TraceView {
     }
     const size = this.stampSize();
     const spacing = trailSpacing(size, this.scale, this.opts.settings.pictureSpacing);
-    const stickers = this.opts.settings.trail === 'stickers' ? this.opts.stickers : undefined;
-    // `stroke` and `n` pick the sticker, so a redrawn trail gets the same stickers in the same places.
-    const stamp = (p: Point, stroke: number, n: number) => {
-      const q = this.toScreen(p);
-      if (stickers && stickers.length > 0) {
-        const k = stroke * 3 + n;
-        ctx.save();
-        ctx.translate(q.x, q.y);
-        // A small tilt either way, as stuck-on stickers sit.
-        ctx.rotate(((k % 5) - 2) * 0.12);
-        ctx.drawImage(stickers[k % stickers.length]!, -size / 2, -size / 2, size, size);
-        ctx.restore();
-        return;
-      }
-      ctx.drawImage(this.opts.strokePictures?.[stroke] ?? this.opts.picture, q.x - size / 2, q.y - size / 2, size, size);
-    };
+    const stamp = this.stamper(ctx, size);
     if (full) {
       for (let i = 0; i < t.strokeIndex && i < t.strokes.length; i++) {
         const s = t.strokes[i]!;
@@ -895,6 +1044,58 @@ export class TraceView {
     const line = this.onModel ? s.points.slice(0, indexAt(s, t.progress) + 1) : this.fingerLine(i);
     const at = trailStamps(line, spacing);
     for (let k = this.stamped; k < at.length; k++) stamp(at[k]!, i, k);
+    this.stamped = at.length;
+  }
+
+  /** Draws one picture or sticker of the trail. `stroke` and `n` pick the sticker, so a redrawn trail gets the same stickers in the same places. */
+  private stamper(ctx: CanvasRenderingContext2D, size: number): (p: Point, stroke: number, n: number) => void {
+    const stickers = this.opts.settings.trail === 'stickers' ? this.opts.stickers : undefined;
+    return (p, stroke, n) => {
+      const q = this.toScreen(p);
+      if (stickers && stickers.length > 0) {
+        const k = stroke * 3 + n;
+        ctx.save();
+        ctx.translate(q.x, q.y);
+        // A small tilt either way, as stuck-on stickers sit.
+        ctx.rotate(((k % 5) - 2) * 0.12);
+        ctx.drawImage(stickers[k % stickers.length]!, -size / 2, -size / 2, size, size);
+        ctx.restore();
+        return;
+      }
+      ctx.drawImage(this.opts.strokePictures?.[stroke] ?? this.opts.picture, q.x - size / 2, q.y - size / 2, size, size);
+    };
+  }
+
+  /**
+   * Free drawing's trail: the chosen trail laid exactly where the hand went,
+   * touch by touch. Each new touch redraws the layer (see freeDown), so only
+   * the last touch grows between full redraws.
+   */
+  private drawHandTrail(ctx: CanvasRenderingContext2D, full: boolean): void {
+    const runs = this.drawn.map((run) => run.map((q) => q.p));
+    const last = runs.length - 1;
+    const trail = this.opts.settings.trail;
+    if (trail === 'pen') {
+      this.drawPen(ctx, this.drawn);
+      return;
+    }
+    if (trail === 'pencil') {
+      this.pencilStyle(ctx);
+      if (full) for (let i = 0; i < last; i++) this.polyline(ctx, runs[i]!, 0);
+      if (last < 0) return;
+      this.polyline(ctx, runs[last]!, this.pencilDrawn);
+      this.pencilDrawn = Math.max(0, runs[last]!.length - 1);
+      return;
+    }
+    const size = this.stampSize();
+    const spacing = trailSpacing(size, this.scale, this.opts.settings.pictureSpacing);
+    const stamp = this.stamper(ctx, size);
+    // A word's touches take the pictures of the strokes they are likely to be.
+    const strokeOf = (i: number) => Math.min(this.strokeFor(i), this.tracer.strokes.length - 1);
+    if (full) for (let i = 0; i < last; i++) trailStamps(runs[i]!, spacing).forEach((p, n) => stamp(p, strokeOf(i), n));
+    if (last < 0) return;
+    const at = trailStamps(runs[last]!, spacing);
+    for (let k = this.stamped; k < at.length; k++) stamp(at[k]!, strokeOf(last), k);
     this.stamped = at.length;
   }
 
@@ -936,7 +1137,7 @@ export class TraceView {
    * The pen line, a segment at a time, so each can take its own width and
    * colour: every sample the hand gave, never laid on the model.
    */
-  private drawPen(ctx: CanvasRenderingContext2D): void {
+  private drawPen(ctx: CanvasRenderingContext2D, pen: PenPoint[][] = this.pen): void {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const base = this.ui * PEN_WIDTHS[this.opts.settings.penThickness];
@@ -960,9 +1161,9 @@ export class TraceView {
       }
     };
     // A new touch can begin before a frame has drawn the end of the one before.
-    for (let r = this.penRun; r < this.pen.length; r++) segments(this.pen[r]!, r === this.penRun ? this.penDrawn : 0);
-    this.penRun = Math.max(0, this.pen.length - 1);
-    this.penDrawn = this.pen[this.penRun]?.length ?? 0;
+    for (let r = this.penRun; r < pen.length; r++) segments(pen[r]!, r === this.penRun ? this.penDrawn : 0);
+    this.penRun = Math.max(0, pen.length - 1);
+    this.penDrawn = pen[this.penRun]?.length ?? 0;
   }
 
   private drawFree(ctx: CanvasRenderingContext2D, full: boolean): void {
@@ -1024,7 +1225,12 @@ export class TraceView {
       ctx.stroke();
     }
     // Last, so the end ring stays whole where a lift near the end puts the carry-on ring beside it.
-    if (!this.road && !this.opts.freeDraw && this.guide === 'model' && !this.demoPlaying && t.stroke) this.drawDirections(ctx, t.stroke, t.progress);
+    if (this.freeDrawing) {
+      // After a miss, the arrows of the stroke to fix; with the model shown, the next stroke's while the hand is up.
+      const at = this.review ? this.review.stroke : this.guide === 'model' && this.active === null && !this.demoPlaying ? this.startDotStroke() : null;
+      const s = at === null ? undefined : t.strokes[at];
+      if (s) this.drawDirections(ctx, s, 0);
+    } else if (!this.road && !this.opts.freeDraw && this.guide === 'model' && !this.demoPlaying && t.stroke) this.drawDirections(ctx, t.stroke, t.progress);
   }
 
   /** When each demo stroke begins, then when the last one ends, in seconds (see drawDemo). */

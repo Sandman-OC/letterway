@@ -265,6 +265,24 @@ button,
   touch-action: none;
 }
 
+/* Free drawing's tip after a miss, at the top of the surface; pointer-events none, so a touch through it still draws. */
+.free-tip {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  margin: 0;
+  max-width: calc(100% - 32px);
+  background: #fff;
+  border: 3px solid #e0443a;
+  border-radius: 16px;
+  padding: 8px 20px;
+  font-size: 1.4rem;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 10%);
+}
+
 .done {
   position: absolute;
   left: 50%;
