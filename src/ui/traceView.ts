@@ -1,6 +1,6 @@
 import { indexAt, pointAt, type Point, type SampledStroke } from '../engine/geometry.ts';
 import type { Metrics } from '../engine/metrics.ts';
-import { finishedTrailStamps, trailSpacing, trailStamps } from '../engine/trail.ts';
+import { finishedTrailStamps, PEN_WIDTH, penWidthFactor, trailSpacing, trailStamps } from '../engine/trail.ts';
 import { Tracer, type TraceEvent } from '../engine/tracer.ts';
 import type { Traceable } from '../letters/victorian.ts';
 import type { Guide } from '../play/stars.ts';
@@ -36,6 +36,17 @@ interface PencilPoint {
   progress: number;
 }
 
+/** One pointer sample of the pen line, exactly where the hand was. */
+interface PenPoint {
+  p: Point;
+  /** Times PEN_WIDTH, from the Pencil's pressure. */
+  width: number;
+  stroke: number;
+  progress: number;
+  /** Drawn off the path (or in a touch that never started a stroke): pale red, and gone at the next touch. */
+  off: boolean;
+}
+
 const COLORS = {
   paper: '#fffdf7',
   guide: '#9ec5ea',
@@ -47,6 +58,7 @@ const COLORS = {
   start: '#2fa84f',
   end: '#e0443a',
   pencil: '#3b3561',
+  penOff: '#f4b6b0',
   head: '#2fa84f',
   demo: '#f08a24',
 };
@@ -97,6 +109,13 @@ export class TraceView {
   private activeType = '';
   private pencil: PencilPoint[][] = [];
   private free: Point[][] = [];
+  /** The pen line: one run of samples per touch, split where an off-path part was cleared. */
+  private pen: PenPoint[][] = [];
+  /** The touch in progress started or carried on a stroke, so its samples on the path are ink. */
+  private penInk = false;
+  /** The run and how many of its samples the trail layer already shows. */
+  private penRun = 0;
+  private penDrawn = 0;
   private predicted: Point | null = null;
   private stamped = 0;
   private pencilDrawn = 0;
@@ -261,6 +280,7 @@ export class TraceView {
     this.carAt = null;
     this.pencil = [];
     this.free = [];
+    this.pen = [];
     this.active = null;
     this.baseDirty = true;
     this.trailDirty = true;
@@ -356,8 +376,11 @@ export class TraceView {
       const events = this.tracer.down(p);
       // Touches after the end dot belong to no tracing.
       if (!finished) this.recorder.down(p.x, p.y, wallClock(e), stroke, events[0]?.type !== 'missed');
+      if (this.penTrail) this.clearPenOff();
+      this.penInk = events.some((ev) => ev.type === 'started' || ev.type === 'resumed');
       this.handle(events);
       if (this.tracer.phase === 'drawing') this.addPencil(p);
+      if (this.penTrail) this.pen.push([this.penPoint(p, e)]);
     }
     this.schedule();
   };
@@ -373,8 +396,11 @@ export class TraceView {
         this.free[this.free.length - 1]?.push(p);
       } else {
         this.recorder.move(p.x, p.y, wallClock(s));
-        this.handle(this.tracer.move(p));
+        const events = this.tracer.move(p);
+        if (events.some((ev) => ev.type === 'resumed')) this.penInk = true;
+        this.handle(events);
         if (this.tracer.phase === 'drawing') this.addPencil(p);
+        if (this.penTrail) this.pen[this.pen.length - 1]?.push(this.penPoint(p, s));
       }
     }
     const predicted = e.getPredictedEvents?.() ?? [];
@@ -397,6 +423,34 @@ export class TraceView {
     this.tracer.up();
     this.schedule();
   };
+
+  private get penTrail(): boolean {
+    return this.opts.settings.trail === 'pen' && !this.opts.freeDraw;
+  }
+
+  private penPoint(p: Point, e: PointerEvent): PenPoint {
+    const t = this.tracer;
+    return { p, width: penWidthFactor(e.pointerType, e.pressure), stroke: t.strokeIndex, progress: t.progress, off: !this.penInk || t.phase === 'off' };
+  }
+
+  /** A new touch clears the pale red parts, splitting a run where they were so the ink either side stays apart. */
+  private clearPenOff(): void {
+    if (!this.pen.some((run) => run.some((q) => q.off))) return;
+    const runs: PenPoint[][] = [];
+    for (const run of this.pen) {
+      let kept: PenPoint[] = [];
+      for (const q of run) {
+        if (!q.off) kept.push(q);
+        else if (kept.length > 0) {
+          runs.push(kept);
+          kept = [];
+        }
+      }
+      if (kept.length > 0) runs.push(kept);
+    }
+    this.pen = runs;
+    this.trailDirty = true;
+  }
 
   private addPencil(p: Point): void {
     const i = this.tracer.strokeIndex;
@@ -424,6 +478,8 @@ export class TraceView {
         if (ev.rule !== 'stay') {
           const line = this.pencil[ev.stroke];
           if (line) this.pencil[ev.stroke] = line.filter((q) => q.progress <= ev.progress);
+          // The pen's ink past where the child goes back to turns pale red with the part off the path.
+          for (const run of this.pen) for (const q of run) if (q.stroke === ev.stroke && q.progress > ev.progress) q.off = true;
           this.trailDirty = true;
         }
         this.baseDirty = true;
@@ -712,6 +768,8 @@ export class TraceView {
       this.stamped = 0;
       this.pencilDrawn = 0;
       this.freeDrawn = 0;
+      this.penRun = 0;
+      this.penDrawn = 0;
     }
     if (this.opts.freeDraw) {
       this.drawFree(ctx, full);
@@ -720,6 +778,10 @@ export class TraceView {
     const t = this.tracer;
     if (this.opts.settings.trail === 'pencil') {
       this.drawPencil(ctx, full);
+      return;
+    }
+    if (this.opts.settings.trail === 'pen') {
+      this.drawPen(ctx);
       return;
     }
     const size = this.stampSize();
@@ -789,6 +851,39 @@ export class TraceView {
     const line = this.trailLine(t.strokeIndex);
     this.polyline(ctx, line, this.pencilDrawn);
     this.pencilDrawn = Math.max(0, line.length - 1);
+  }
+
+  /**
+   * The pen line, a segment at a time, so each can take its own width and
+   * colour: every sample the hand gave, never laid on the model.
+   */
+  private drawPen(ctx: CanvasRenderingContext2D): void {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const base = this.ui * PEN_WIDTH;
+    const segments = (run: PenPoint[], from: number) => {
+      if (run.length === 1 && from === 0) {
+        const q = run[0]!;
+        this.dot(ctx, q.p, (base * q.width) / 2, q.off ? COLORS.penOff : COLORS.pencil);
+        return;
+      }
+      for (let i = Math.max(1, from); i < run.length; i++) {
+        const a = run[i - 1]!;
+        const b = run[i]!;
+        const qa = this.toScreen(a.p);
+        const qb = this.toScreen(b.p);
+        ctx.beginPath();
+        ctx.moveTo(qa.x, qa.y);
+        ctx.lineTo(qb.x, qb.y);
+        ctx.lineWidth = (base * (a.width + b.width)) / 2;
+        ctx.strokeStyle = b.off ? COLORS.penOff : COLORS.pencil;
+        ctx.stroke();
+      }
+    };
+    // A new touch can begin before a frame has drawn the end of the one before.
+    for (let r = this.penRun; r < this.pen.length; r++) segments(this.pen[r]!, r === this.penRun ? this.penDrawn : 0);
+    this.penRun = Math.max(0, this.pen.length - 1);
+    this.penDrawn = this.pen[this.penRun]?.length ?? 0;
   }
 
   private drawFree(ctx: CanvasRenderingContext2D, full: boolean): void {

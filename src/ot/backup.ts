@@ -166,7 +166,7 @@ function readSettings(raw: unknown): Settings {
   return {
     pathWidth: pick(s.pathWidth, ['wide', 'medium', 'thin'], DEFAULT_SETTINGS.pathWidth),
     offPath: pick(s.offPath, ['stay', 'last-key', 'start'], DEFAULT_SETTINGS.offPath),
-    trail: pick(s.trail, ['pictures', 'stickers', 'pencil'], DEFAULT_SETTINGS.trail),
+    trail: pick(s.trail, ['pictures', 'stickers', 'pencil', 'pen'], DEFAULT_SETTINGS.trail),
     stickers: pick(s.stickers, ['stars', 'hearts', 'flowers', 'sea'], DEFAULT_SETTINGS.stickers),
     form: pick(s.form, ['unjoined', 'joined'], DEFAULT_SETTINGS.form),
     hand: pick(s.hand, ['right', 'left'], DEFAULT_SETTINGS.hand),

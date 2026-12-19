@@ -204,14 +204,66 @@ export async function layerAlpha(page: Page, layer: 'base' | 'trail', p: Point):
 }
 
 /** The colour of the base layer under page point `p`, as [r, g, b]. */
-export async function baseColour(page: Page, p: Point): Promise<number[]> {
+export function baseColour(page: Page, p: Point): Promise<number[]> {
+  return layerColour(page, 'base', p);
+}
+
+/** The colour of one layer under page point `p`, as [r, g, b]. */
+export async function layerColour(page: Page, layer: 'base' | 'trail', p: Point): Promise<number[]> {
+  await afterDraw(page);
+  return page.evaluate(
+    ({ layer, p }) => {
+      const c = document.querySelector<HTMLCanvasElement>(`canvas.trace-${layer}`)!;
+      const r = c.getBoundingClientRect();
+      const k = c.width / r.width;
+      return [...c.getContext('2d')!.getImageData(Math.round((p.x - r.left) * k), Math.round((p.y - r.top) * k), 1, 1).data.slice(0, 3)];
+    },
+    { layer, p },
+  );
+}
+
+/**
+ * How wide, in CSS pixels, the trail layer's drawing is along the row through
+ * page point `p`, counting the run of drawn pixels that holds `p`.
+ */
+export async function trailWidthAt(page: Page, p: Point): Promise<number> {
   await afterDraw(page);
   return page.evaluate((p) => {
-    const c = document.querySelector<HTMLCanvasElement>('canvas.trace-base')!;
+    const c = document.querySelector<HTMLCanvasElement>('canvas.trace-trail')!;
     const r = c.getBoundingClientRect();
     const k = c.width / r.width;
-    return [...c.getContext('2d')!.getImageData(Math.round((p.x - r.left) * k), Math.round((p.y - r.top) * k), 1, 1).data.slice(0, 3)];
+    const row = c.getContext('2d')!.getImageData(0, Math.round((p.y - r.top) * k), c.width, 1).data;
+    const x = Math.round((p.x - r.left) * k);
+    // Edge pixels are part covered; counting those at least half covered measures the line's true width.
+    const inked = (i: number) => i >= 0 && i < c.width && row[i * 4 + 3]! >= 128;
+    if (!inked(x)) return 0;
+    let a = x;
+    let b = x;
+    while (inked(a - 1)) a--;
+    while (inked(b + 1)) b++;
+    return (b - a + 1) / k;
   }, p);
+}
+
+/**
+ * One drag of an Apple Pencil pressing with `pressure` (0 to 1) through
+ * `points`. Playwright's mouse and touch carry no pressure, so the Pencil's
+ * pointer events are sent to the trace surface as the iPad would send them.
+ */
+export async function penDrag(page: Page, points: Point[], pressure: number): Promise<void> {
+  await page.evaluate(
+    ({ points, pressure }) => {
+      const tip = document.querySelector<HTMLCanvasElement>('canvas.trace-tip')!;
+      // A sent pointer is not one the browser tracks, so capturing it throws NotFoundError.
+      tip.setPointerCapture = () => undefined;
+      const send = (type: string, p: { x: number; y: number }) =>
+        tip.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'pen', isPrimary: true, pressure: type === 'pointerup' ? 0 : pressure, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true }));
+      send('pointerdown', points[0]!);
+      for (const p of points.slice(1)) send('pointermove', p);
+      send('pointerup', points[points.length - 1]!);
+    },
+    { points, pressure },
+  );
 }
 
 /**

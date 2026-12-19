@@ -30,7 +30,7 @@ modern browser; add it to the Home Screen to use it offline).
     speed check that measures input handling time against a 2 ms budget.
   - Privacy by design: no server, no accounts, no analytics. Children's data never leaves the
     device except in backup files the therapist chooses to share.
-  - 218 unit tests and 100 Playwright end-to-end journeys run in WebKit at an iPad's size
+  - 219 unit tests and 102 Playwright end-to-end journeys run in WebKit at an iPad's size
     (Chromium for microphone and sound journeys).
 - **How it was planned:** [`docs/PLAN.md`](docs/PLAN.md) sets out the decisions, the platform
   trade-offs (web app versus native iPad app) and the build order.
@@ -56,7 +56,11 @@ The tracing engine and app shell (piece 1 of the plan) and the Victorian letters
   pass its key points in order, and finish at the red end dot. Going off the path does what is
   chosen: stay where they are, go back to the last key point, or go back to the start. The dot on
   i and j is placed with a tap.
-- Path width (wide, medium, thin) and trail (pictures, stickers or a pencil line).
+- Path width (wide, medium, thin) and trail: pictures or stickers, stamped close together so the
+  trail grows as one smooth line under the finger; a pencil line; or a **Pen line**, a thin line
+  drawn exactly where the finger or Apple Pencil went, so every small wobble shows. The pen line
+  is thicker where the Pencil presses harder, and a part drawn off the path shows pale red until
+  the next touch.
 - The chosen picture for each letter, repeated along the trail and kept on the device.
 - **Check the letters**, under the home screen's grown-ups row: the OT's check screen. Each character plays its strokes in order beside
   its row of the facts document, and her tick stays on the device. **Print check sheet** prints

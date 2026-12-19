@@ -2,18 +2,34 @@
 import { distance, type Point } from './geometry.ts';
 
 /**
- * Distance from one picture's centre to the next, in picture widths. Under half
- * a picture, so each new one appears close behind the finger and the trail
- * reads as one unbroken line.
+ * Distance from one picture's centre to the next, in picture widths. An eighth
+ * of a picture, so each new one appears right under the finger and the trail
+ * grows as one smooth line rather than in steps that pile up crookedly.
  */
-export const TRAIL_SPACING = 0.425;
+export const TRAIL_SPACING = 0.12;
 
 /**
- * The least distance between pictures, in CSS pixels. At the small letter size
- * a picture is about 30 pixels wide, and half-picture steps would leave slivers
- * of each one too thin to tell what it shows.
+ * The least distance between pictures, in CSS pixels. Below it, a thin path at
+ * the small size would stamp a picture for every few pixels the finger moves,
+ * more drawing than the line gains in smoothness.
  */
-export const MIN_TRAIL_SPACING_PX = 20;
+export const MIN_TRAIL_SPACING_PX = 6;
+
+/**
+ * The pen line's width in body units of the unzoomed view (the trace view's
+ * `ui`): about 4 pixels at the big size on an iPad Pro 11, 218 pixels to the unit.
+ */
+export const PEN_WIDTH = 0.0183;
+
+/**
+ * How much wider or thinner the pen line draws for one pointer sample: Apple
+ * Pencil pressure (0 to 1) runs it from half to one and a half times
+ * `PEN_WIDTH`. A finger or mouse reports no real pressure, so it draws steady.
+ */
+export function penWidthFactor(pointerType: string, pressure: number): number {
+  if (pointerType !== 'pen') return 1;
+  return 0.5 + Math.min(1, Math.max(0, pressure));
+}
 
 /** The distance between pictures in body units, for pictures `size` pixels wide drawn `scale` pixels to the body unit. */
 export function trailSpacing(size: number, scale: number): number {

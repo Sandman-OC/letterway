@@ -116,7 +116,7 @@ guide lines (baseline, body top, ascender top, descender bottom) and the style's
    order from its start dot.
 2. The child starts at the current stroke's green start dot. Starting elsewhere does nothing.
 3. The trail follows the finger or Pencil, stamping the child's picture for that letter at an
-   even spacing (or stickers, or a pencil line).
+   even spacing (or stickers, a pencil line, or a pen line drawn exactly where the hand went).
 4. Progress is the distance travelled along the stroke. The nearest point is searched only a short
    way ahead of the current progress, so a stroke that goes back over itself (h, b, m, n, p, d)
    or a loop (a, g) cannot be short-cut.

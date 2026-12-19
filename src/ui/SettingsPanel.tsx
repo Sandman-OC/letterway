@@ -26,6 +26,7 @@ const TRAILS: Choice<TrailKind>[] = [
   { value: 'pictures', label: 'Pictures' },
   { value: 'stickers', label: 'Stickers' },
   { value: 'pencil', label: 'Pencil line' },
+  { value: 'pen', label: 'Pen line' },
 ];
 
 const FORMS: Choice<LetterForm>[] = [

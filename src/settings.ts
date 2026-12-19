@@ -4,7 +4,11 @@ import type { Hand, LetterForm } from './letters/victorian.ts';
 import type { HandTone } from './ui/demoHand.ts';
 import type { WritingLines } from './ui/writingLines.ts';
 
-export type TrailKind = 'pictures' | 'stickers' | 'pencil';
+/**
+ * What the child's hand leaves behind: pictures or stickers along the path, a
+ * pencil line, or a pen line that draws exactly where the hand went.
+ */
+export type TrailKind = 'pictures' | 'stickers' | 'pencil' | 'pen';
 /** What the voice says as a character opens: its name, or its name then its sound (from the OT's recordings). 'sound' keeps its saved value. */
 export type Spoken = 'name' | 'sound';
 /** How much of the tracing area the letter fills. */
@@ -34,7 +38,7 @@ export interface Settings {
   writingLines: WritingLines;
   /** Corners and the end dot accept a looser line. */
   easyKeys: boolean;
-  /** The trail is laid on the model's centre line; off, it follows the finger. */
+  /** The trail is laid on the model's centre line; off, it follows the finger. The pen line always follows it. */
   drawOnModel: boolean;
   /** The path and dotted model are shown; off, only the start dot is. */
   showModel: boolean;
